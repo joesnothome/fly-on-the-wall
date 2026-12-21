@@ -9,7 +9,7 @@
 <nav><button>1 rail</button><button>2 rails</button><button>3 rails</button></nav>
 <div class="row"><button id="play">▶ Play shot</button><button id="reset">↺ Reset</button></div><hr>
 <label><input id="object" type="checkbox" checked>Object ball</label><small>Drag the pink ball. Tap any pink copy to aim at its center. Tap elsewhere to release.</small>
-<label><input id="guide" type="checkbox" checked>Diamond guide</label><label><input type="checkbox" id="inside" checked>Limit crossing to aim segment</label><div id="info"></div><hr>
+<label><input id="guide" type="checkbox" checked>Diamond guide</label><label><input type="checkbox" id="finish" checked>Show diamond rebounds</label><label><input type="checkbox" id="inside" checked>Limit crossing to aim segment</label><div id="info"></div><hr>
 <div id="stats"></div><div id="route"></div><hr>
 <label><input type="checkbox" id="snap" checked>Snap to pockets</label>
 <label><input type="checkbox" id="aim" checked>Show straight aim line</label>
@@ -59,6 +59,21 @@ function guide(a,b){
  return best
 }
 function nameMark([x,y]){return y%240===0?(y?'Top ':'Bottom ')+x/60:(x?'Right ':'Left ')+y/60}
+function diamondPath(p,q,count){
+ const path=[p,q]
+ let [vx,vy]=sub(q,p),[x,y]=q
+ for(let i=0;i<count;i++){
+ if(Math.abs(x-Math.round(x/240)*240)<1e-7&&(y===0||y===240))break
+ if(x===0||x===480)vx=-vx
+ if(y===0||y===240)vy=-vy
+ const tx=vx?((vx>0?480:0)-x)/vx:Infinity,ty=vy?((vy>0?240:0)-y)/vy:Infinity
+ const d=Math.min(tx,ty)
+ x=Math.round((x+d*vx)*1e9)/1e9
+ y=Math.round((y+d*vy)*1e9)/1e9
+ path.push([x,y])
+ }
+ return path
+}
 function draw(){
  if(!$('object').checked)lock=-1
  if(lock>=0)b=copies()[lock]
@@ -74,6 +89,7 @@ function draw(){
  }
  if($('diamonds').checked)for(let x=0;x<=960;x+=60)for(let y=0;y<=720;y+=60)if(!(x%480)||!(y%240))circle([x,y],3,'#9bb7ad')
  for(let x=0;x<=960;x+=240)for(let y=0;y<=720;y+=240)circle([x,y],11,'#091211','#78948a',2)
+ let finishPoint=null; $('finish').disabled=!$('guide').checked
  let g=$('guide').checked?guide(a,b):null,blue='#83dfff',wide=$('wide')
  wide.style.display='none'
  $('info').textContent=$('guide').checked?'No forward crossing. Move the target or disable the distance limit.':''
@@ -87,6 +103,19 @@ function draw(){
  bounds=[l,top,Math.max(998,x+35)-l,Math.max(758,y+35)-top]
  outside=l< -38||top< -38||x>963||y>723
  $('info').textContent=nameMark(p)+' → '+nameMark(q)+' · '+angle.toFixed(2)+'° apart. Closest diamond angle with a forward crossing. '+(t>1?'Extend past the target. ':'')+(outside?'See full view below the board. ':'')+'Crossing '+(Math.hypot(...sub(z,a))/60).toFixed(2)+' diamonds from cue.'
+ if($('finish').checked){
+ const route=diamondPath(p,q,Math.max(1,contacts.length))
+ finishPoint=route.at(-1)
+ line(route.slice(1),blue,5)
+ for(let i=1;i<route.length;i++){
+ const [x,y]=route[i-1],[u,v]=route[i]
+ if(Math.hypot(u-x,v-y)>40)s+='<path transform="translate('+((x+u)/2)+' '+(720-(y+v)/2)+') rotate('+Math.atan2(y-v,u-x)*180/Math.PI+')" d="M-8 -8L11 0L-8 8Z" fill="'+blue+'"/>'
+ }
+ const [ex,ey]=finishPoint,n=route.length-2
+ const rail=ey===0?'Bottom':ey===240?'Top':ex===0?'Left':'Right'
+ const pocket=ex%240===0&&ey%240===0
+ $('info').textContent+=' Solid blue follows '+n+' rebound'+(n===1?'':'s')+' to '+rail.toLowerCase()+' '+((ey%240===0?ex:ey)/60).toFixed(2)+(pocket?' (pocket).':'.')
+ }
  }
  if($('aim').checked)line([a,b],orange,5,'14 10')
  line(path,lime,6)
@@ -105,6 +134,7 @@ function draw(){
  })
  if(g){circle(g.z,13,'#101616',blue,4);circle(g.z,4,'white')}
  circle(b,20,'none',orange,5);circle(b,6,orange)
+ if(finishPoint){circle(finishPoint,19,'none',blue,4);circle(finishPoint,6,blue)}
  s+='<g id="cue">';circle(a,16,'#fffdf4','#112a23',3);circle([a[0]-4,a[1]+5],4,'white');s+='</g>'
  if(outside){
  wide.style.display='block';wide.setAttribute('viewBox',bounds.join(' '))
