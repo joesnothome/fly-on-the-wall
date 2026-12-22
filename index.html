@@ -7,9 +7,10 @@
 <section><article><svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="-38 -38 1036 1036" aria-label="Pool table and mirrors"></svg><div class="legend"><b>Ball path</b><b>Aim line</b><span id="bankKey">◆ Pocket bank</span><span id="objectKey" style="color:#ff99cb" hidden>◆ Object pocket</span></div><svg id="wide" style="display:none" aria-label="Zoomed out intersection"></svg></article>
 <aside><h1>Mirror table lab</h1><p>Drag the white ball on the green table. Tap a mirrored pocket or drag the orange target to aim.</p>
 <nav><button>1 rail</button><button>2 rails</button><button>3 rails</button><button>4 rails</button></nav>
+<small>Rail buttons keep your angle. Reset shot loads the selected example.</small>
 <label><input type="checkbox" id="full">Show full grid</label>
 <small id="count" aria-live="polite"></small>
-<div class="row"><button id="play">▶ Play shot</button><button id="reset">↺ Reset</button></div><hr>
+<div class="row"><button id="play">▶ Play shot</button><button id="reset">↺ Reset shot</button></div><hr>
 <label><input id="object" type="checkbox" checked>Object ball</label><small>Drag the pink ball. Tap any pink copy to aim at its center. Tap elsewhere to release.</small>
 <label><input id="guide" type="checkbox" checked>Pocket bank guide</label>
 <div id="panel"><small>Guides follow the same rails in order. A bank through a pocket opening is theoretical.</small>
@@ -26,16 +27,35 @@
 const $=id=>document.getElementById(id),board=$('board'), buttons=[...document.querySelectorAll('nav button')]
 const presets=[[[73,162],[480,480]],[[190,60],[960,480]],[[190,60],[720,720]],[[255,85],[960,960]]]
 let shownTiles,dragId=0,a,b,chosen=2,drag,frame,shot
-const fold=(x,w)=>w-Math.abs(x%(2*w)-w),real=([x,y])=>[fold(x,480),fold(y,240)]
-function trace(a,b,guide=false){
- const dx=b[0]-a[0],dy=b[1]-a[1],hits=[]
- for(const [i,w,max,d] of [[0,480,960,dx],[1,240,960,dy]]){
- for(let k=w;k<max;k+=w)if(b[i]>k)hits.push({t:(k-a[i])/d,i,k})
+const fold=(x,w)=>w-Math.abs(Math.abs(x)%(2*w)-w),real=([x,y])=>[fold(x,480),fold(y,240)]
+// Crossings of the unfolded ray, including leftward and downward shots.
+function crossings(a,b){
+ const hits=[]
+ for(const [i,w] of [[0,480],[1,240]]){
+ const d=b[i]-a[i]
+ if(!d)continue
+ const step=Math.sign(d)
+ for(let j=0;j<6;j++){
+ const k=(step>0?j+1:-j)*w
+ const t=(k-a[i])/d
+ if(t>0)hits.push({i,k,t,step})
  }
- hits.sort((u,v)=>u.t-v.t)
+ }
+ // At a corner the ray enters one diagonal mirror.
+ const ordered=[]
+ for(const h of hits.sort((u,v)=>u.t-v.t)){
+ const last=ordered.at(-1)
+ if(last&&last.i!==h.i&&Math.abs(last.t-h.t)<1e-12*h.t)last.other=h
+ else ordered.push(h)
+ }
+ return ordered
+}
+function trace(a,b,guide=false){
+ const dx=b[0]-a[0],dy=b[1]-a[1]
+ const hits=crossings(a,b).filter(h=>h.t<1-1e-12)
  let path=[a],contacts=[],end=b,blocked=false
  for(let h of hits){
- let u=[a[0]+dx*h.t,a[1]+dy*h.t];u[h.i]=h.k
+ let u=[a[0]+dx*h.t,a[1]+dy*h.t];u[h.i]=h.k;if(h.other)u[h.other.i]=h.other.k
  let p=real(u);path.push(p)
  if(!(guide&&Math.abs(p[0]-240)<1e-8)&&Math.abs(p[0]-Math.round(p[0]/240)*240)<1e-8&&(p[1]<1e-8||240-p[1]<1e-8)){blocked=true;end=u;break}
  contacts.push({u,p,rail:h.i?(p[1]>120?'Top':'Bottom'):(p[0]>240?'Right':'Left'),diamond:p[1-h.i]/60,angle:Math.atan2(Math.abs(h.i?dy:dx),Math.abs(h.i?dx:dy))*180/Math.PI})
@@ -45,7 +65,10 @@ function trace(a,b,guide=false){
 }
 const pt=([x,y])=>[x,960-y],lime='#deff7e',orange='#ffb467'
 let obj=[322,114],lock=-1
-const copies=()=>Array.from({length:8},(_,i)=>[i%2?960-obj[0]:obj[0],i<2?obj[1]:i<4?480-obj[1]:i<6?480+obj[1]:960-obj[1]])
+const grid=[[0,0]]
+for(let x=-5;x<=5;x++)for(let y=-5;y<=5;y++)if(x||y)grid.push([x,y])
+const tileId=(x,y)=>grid.findIndex(([u,v])=>x===u&&y===v)
+const copies=()=>grid.map(([x,y])=>[480*x+(x%2?480-obj[0]:obj[0]),240*y+(y%2?240-obj[1]:obj[1])])
 const sub=(p,q)=>[p[0]-q[0],p[1]-q[1]],cross=(u,v)=>u[0]*v[1]-u[1]*v[0]
 const pockets=[[0,0],[240,0],[480,0],[0,240],[240,240],[480,240]]
 const names=['Bottom left','Bottom middle','Bottom right','Top left','Top middle','Top right']
@@ -90,36 +113,37 @@ function draw(){
  const accent=refs[0]?.color||blue
  // Each crossing moves into the next reflected table, indexed bottom-up.
  const tiles=new Set([0])
- function includeRoute(route){
- let tile=0
- for(const c of route.contacts){
- tile+=['Left','Right'].includes(c.rail)?1:2
- tiles.add(tile)
+ let col=0,row=0
+ for(const hit of crossings(a,b)){
+ if(hit.t>=1-1e-12)break
+ for(const c of hit.other?[hit,hit.other]:[hit]){
+ if(c.i===0)col+=c.step
+ else row+=c.step
  }
+ tiles.add(tileId(col,row))
  }
- if($('full').checked||blocked)for(let i=1;i<8;i++)tiles.add(i)
- else{includeRoute(shot);for(const r of refs)if(r.bank)includeRoute(r.bank.g)}
+ if($('full').checked)for(let x=0;x<2;x++)for(let y=0;y<4;y++)tiles.add(tileId(x,y))
+ const cells=[...tiles].map(i=>grid[i])
+ const left=480*Math.min(...cells.map(c=>c[0])),right=480*(1+Math.max(...cells.map(c=>c[0])))
+ const low=240*Math.min(...cells.map(c=>c[1])),high=240*(1+Math.max(...cells.map(c=>c[1])))
  const count=tiles.size-1
  const summary='1 active table · '+count+' mirrored table'+(count===1?'':'s')
  if($('count').textContent!==summary)$('count').textContent=summary
  board.setAttribute('aria-label',summary)
  // Keep pointer coordinates stable until the drag ends.
  if(!board.hasPointerCapture?.(dragId)){
- const width=[...tiles].some(i=>i%2)?960:480
- const height=240*(1+Math.floor(Math.max(...tiles)/2))
- board.setAttribute('viewBox',[-38,960-height-38,width+76,height+76].join(' '))
+ board.setAttribute('viewBox',[left-38,960-high-38,right-left+76,high-low+76].join(' '))
  }
- let s='<rect x="-38" y="-38" width="1036" height="1036" rx="24" fill="#101616"/>'
+ let s='<rect x="'+(left-38)+'" y="'+(960-high-38)+'" width="'+(right-left+76)+'" height="'+(high-low+76)+'" rx="24" fill="#101616"/>'
  const circle=(p,r,c,stroke='none',w=3)=>s+='<circle cx="'+p[0]+'" cy="'+(960-p[1])+'" r="'+r+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+w+'"/>'
  const line=(ps,c,w,d='')=>s+='<polyline points="'+ps.map(pt).join(' ')+'" fill="none" stroke="'+c+'" stroke-linejoin="round" stroke-width="'+w+'" stroke-dasharray="'+(d||'none')+'"/>'
- for(let x=0;x<2;x++)for(let y=0;y<4;y++){
- if(!tiles.has(2*y+x))continue
+ for(const [x,y] of cells){
  let live=!x&&!y
  s+='<rect x="'+480*x+'" y="'+240*(3-y)+'" width="480" height="240" fill="'+(live?'#096752':(x+y)%2?'#223b37':'#1c3431')+'" stroke="#708e83" stroke-width="3"/>'
  }
- const visible=([x,y])=>[...tiles].some(i=>Math.abs(x-480*(i%2)-240)<=240&&Math.abs(y-240*Math.floor(i/2)-120)<=120)
- if($('diamonds').checked)for(let x=0;x<=960;x+=60)for(let y=0;y<=960;y+=60)if(visible([x,y])&&(!(x%480)||!(y%240)))circle([x,y],3,'#9bb7ad')
- for(let x=0;x<=960;x+=240)for(let y=0;y<=960;y+=240)if(visible([x,y]))circle([x,y],11,'#091211','#78948a',2)
+ const visible=([x,y])=>cells.some(([u,v])=>Math.abs(x-480*u-240)<=240&&Math.abs(y-240*v-120)<=120)
+ if($('diamonds').checked)for(let x=left;x<=right;x+=60)for(let y=low;y<=high;y+=60)if(visible([x,y])&&(!(x%480)||!(y%240)))circle([x,y],3,'#9bb7ad')
+ for(let x=left;x<=right;x+=240)for(let y=low;y<=high;y+=240)if(visible([x,y]))circle([x,y],11,'#091211','#78948a',2)
  $('panel').hidden=!enabled
  let finishPoint=null
  if(enabled){
@@ -176,19 +200,40 @@ function draw(){
 }
 $('dest').onchange=draw
 $('demo').onclick=()=>{preset(0);a=[105,112];b=[240,480];$('aim').checked=$('finish').checked=true;draw()}
-function preset(i){$('full').checked=false;if(!['cue','object','both'].includes($('dest').value))$('dest').value='cue';lock=-1;chosen=i;[a,b]=presets[i];buttons.forEach((e,j)=>e.classList.toggle('active',i===j));draw()}
-buttons.forEach((e,i)=>e.onclick=()=>preset(i));$('reset').onclick=()=>{obj=[322,114];preset(chosen)}
+let savedAim=null
+function preset(i){savedAim=null;$('full').checked=false;if(!['cue','object','both'].includes($('dest').value))$('dest').value='cue';lock=-1;chosen=i;[a,b]=presets[i];buttons.forEach((e,j)=>e.classList.toggle('active',i===j));draw()}
+function changeRails(i){
+ const target=savedAim?.target||b
+ const hits=crossings(a,target)
+ if(!hits.length)return
+ if(!savedAim)savedAim={target:[...b],lock,count:hits.filter(h=>h.t<1-1e-12).length}
+ chosen=i
+ if(savedAim.count===i+1){
+ b=[...savedAim.target];lock=savedAim.lock
+ }else{
+ // Follow the original ray to the boundary after the requested rebounds.
+ const hit=hits[i+1]
+ b=a.map((v,j)=>v+(target[j]-v)*hit.t)
+ b[hit.i]=hit.k
+ b=b.map(v=>Math.abs(v-Math.round(v/240)*240)<1e-8?Math.round(v/240)*240:v)
+ lock=-1
+ }
+ buttons.forEach((e,j)=>e.classList.toggle('active',j===i))
+ draw()
+}
+buttons.forEach((e,i)=>e.onclick=()=>changeRails(i));$('reset').onclick=()=>{obj=[322,114];preset(chosen)}
 document.querySelectorAll('input').forEach(e=>e.onchange=draw)
 function pos(e){let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());return [p.x,960-p.y]}
 function move(e){
+ if(drag!=='object'||lock>=0)savedAim=null
  let [x,y]=pos(e),clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
  if(drag==='cue')a=[clamp(x,2,478),clamp(y,2,238)]
  else if(drag==='object')obj=[clamp(x,16,464),clamp(y,16,224)]
- else{lock=-1;b=[clamp(x,0,board.viewBox.baseVal.width-76),clamp(y,0,board.viewBox.baseVal.height-76)];let q=b.map(v=>Math.round(v/240)*240);if($('snap').checked&&Math.hypot(q[0]-x,q[1]-y)<45)b=q}
+ else{lock=-1;const v=board.viewBox.baseVal;b=[clamp(x,v.x+38,v.x+v.width-38),clamp(y,960-v.y-v.height+38,960-v.y-38)];let q=b.map(v=>Math.round(v/240)*240);if($('snap').checked&&Math.hypot(q[0]-x,q[1]-y)<45)b=q}
  buttons.forEach(e=>e.classList.remove('active'));draw()
 }
 board.onpointerdown=e=>{let [x,y]=pos(e);let dc=Math.hypot(x-a[0],y-a[1]),i=$('object').checked?copies().findIndex((p,j)=>shownTiles.has(j)&&Math.hypot(x-p[0],y-p[1])<27):-1
- if(i>0){lock=i;buttons.forEach(e=>e.classList.remove('active'));draw();return}
+ if(i>0){savedAim=null;lock=i;buttons.forEach(e=>e.classList.remove('active'));draw();return}
  drag=i===0&&Math.hypot(x-obj[0],y-obj[1])<=dc?'object':dc<32?'cue':'aim';dragId=e.pointerId;board.setPointerCapture(e.pointerId);move(e)}
 board.onlostpointercapture=()=>{drag=null;draw()}
 board.onpointermove=e=>{if(board.hasPointerCapture(e.pointerId))move(e)}
