@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fly on the Wall</title><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#101616">
+<title>Pocket Science</title><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#101616">
 <style>
 *{box-sizing:border-box}body{margin:0;display:flex;flex-direction:column;height:100dvh;background:#101616;color:#e8f3ee;font:15px system-ui;color-scheme:dark}
 header{display:flex;align-items:center;gap:8px;background:#1c302c;padding:6px 10px}b{font-size:11px;color:#deff7e;letter-spacing:1px}
@@ -8,7 +8,7 @@ select{min-width:0;flex:1;max-width:330px}iframe{width:100%;flex:1;min-height:0;
 h2{margin:0 0 12px}label{display:block;padding:8px 0}input{accent-color:#deff7e}p{line-height:1.5;color:#c8d9d2}a{display:inline-block;margin-top:12px}#copy{background:#deff7e;color:#101616}textarea{width:100%;padding:10px} [hidden]{display:none}
 </style>
 <header hidden><b id="label">BUILD</b><select id="version" aria-label="Version"></select><button id="manage" hidden>Public list</button><a href="/" id="exit" hidden>Exit</a></header>
-<iframe title="Fly on the Wall" allowfullscreen></iframe>
+<iframe title="Pocket Science" allowfullscreen></iframe>
 <dialog><form method="dialog"><button style="float:right">Close</button></form><h2>Public versions</h2>
 <p>Check the builds to list on the shared site. Pick the one visitors see first.</p><div id="list"></div>
 <label>Open by default <select id="home"></select></label>
@@ -23,7 +23,7 @@ try{
 const builds=await read('builds'),ids=Object.keys(builds),title=id=>id+' · '+builds[id]
 let live
 try{live=[...new Set((await read('release')).filter(id=>ids.includes(id)))]}catch{}
-if(!live?.length){live=['v1.2'];q('#label').textContent='Fallback'}
+if(!live?.length){live=['v1.3'];q('#label').textContent='Fallback'}
 const options=dev?ids:live
 for(const id of options)version.add(new Option(title(id),id))
 q('header').hidden=!dev&&options.length===1
@@ -52,10 +52,10 @@ const key=dev?'dev':'version'
 version.value=options.includes(params.get(key))?params.get(key):options[0]
 function show(){
  const id=version.value
- document.title='Fly on the Wall · '+title(id)
+ document.title='Pocket Science · '+title(id)
  q('iframe').src='/'+id+'/'
 }
 version.onchange=()=>{history.replaceState(null,'','/?'+key+'='+version.value);show()}
 show()
-}catch{q('iframe').src='/v1.2/'}
+}catch{q('iframe').src='/v1.3/'}
 </script></html>

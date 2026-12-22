@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fly on the Wall · Clean Slate</title>
+<title>Pocket Science · Clean Slate</title>
 <style>
 *{box-sizing:border-box}body{color-scheme:dark;background:#101616;color:#eff6f2;margin:0;font:15px system-ui,sans-serif}
 main{height:100dvh;min-height:465px;display:flex;flex-direction:column;max-width:1080px;margin:auto;padding:0 12px 10px}
@@ -24,7 +24,7 @@ dialog::backdrop{background:#050a09b8}dialog form{float:right}h2{margin:4px 0 18
 @media(max-width:460px){button,select,#targetName{font-size:12px}header button,footer button{padding:0 5px}#moves{gap:4px}main{padding-inline:8px}nav{flex:1.6!important}}
 @media(orientation:landscape) and (max-height:550px){main{display:grid;grid-template-columns:1fr 310px;grid-template-rows:auto 1fr;min-height:300px}section{grid-column:1;grid-row:1/3}button{font-size:12px}header button{padding:0 4px}.focus main{display:flex}}
 </style>
-<main><header><strong><i>↗</i> Fly on the Wall</strong><button data-open="help" aria-label="Help">?</button><button data-open="settings">⚙ Settings</button><button id="expand" aria-label="Fullscreen">⛶</button></header>
+<main><header><strong><i>↗</i> Pocket Science</strong><button data-open="help" aria-label="Help">?</button><button data-open="settings">⚙ Settings</button><button id="expand" aria-label="Fullscreen">⛶</button></header>
 <section><svg id="board" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg><button id="exitFull">Exit fullscreen</button></section>
 <article>
 <footer><button id="details" data-open="measure"></button><span id="targetName" aria-live="polite"></span></footer>
@@ -442,7 +442,7 @@ $('play').onclick=()=>{
 $('save').onclick=()=>{draw();let link=document.createElement('a');let out=board.cloneNode(true)
 
  out.setAttribute('style','background:#101616')
- link.href=URL.createObjectURL(new Blob([out.outerHTML],{type:'image/svg+xml'}));link.download='FlyOnTheWall.svg';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)}
+ link.href=URL.createObjectURL(new Blob([out.outerHTML],{type:'image/svg+xml'}));link.download='PocketScience.svg';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)}
 const stack=[], fields=[...document.querySelectorAll('input')]
 function state(){return JSON.stringify({a,b,obj,lock,chosen,savedAim,moveMode,checks:fields.map(e=>e.checked),dest:$('dest').value})}
 function remember(before){

@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fly on the Wall</title><meta name="theme-color" content="#101616"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest">
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pocket Science</title><meta name="theme-color" content="#101616"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101616;color:#f6f6ed;font:16px system-ui,sans-serif}main{max-width:1320px;margin:auto;padding:0 4vw}header,section,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding:22px 0;border-bottom:1px solid #35413e}strong{font-size:24px;letter-spacing:-1px}strong i{color:#eaff87}button{background:#25302e;border:1px solid #40504b;border-radius:9px;color:inherit;padding:11px 14px;font:600 14px system-ui;cursor:pointer}button:hover{border-color:#eaff87}button.active,#play{background:#deff7e;color:#13211c}section{align-items:flex-start;gap:4%;padding:28px 0}article{flex:1;min-width:0}aside{width:300px}svg{display:block;width:100%;touch-action:none;user-select:none;cursor:crosshair}h1{font-size:29px;letter-spacing:-1px;margin:0}p{color:#bac8c3;line-height:1.5;margin:10px 0 18px}nav button{flex:1;padding:11px 4px}hr{border:none;border-top:1px solid #37423e;margin:20px 0}small{color:#a7b8b2;font-size:14px}label{display:block;margin:12px 0}input{accent-color:#deff7e;width:17px;height:17px;vertical-align:middle;margin:0 8px 0 0}.legend{display:flex;justify-content:center;gap:20px;font-size:14px;color:#cfdbd6}.legend b:before{content:'';display:inline-block;width:26px;border-top:3px solid #deff7e;margin:0 8px 4px 0}.legend b+b:before{border-top:3px dashed #ffb467}#stats{font-size:23px;font-weight:600;margin-bottom:8px}#route{color:#cfdbd6;line-height:1.8}#play{flex:1}.row{margin-top:16px}@media(max-width:790px){section{display:block;padding-top:8px}aside{width:auto;margin:18px 0}header{padding:12px 0}h1{font-size:23px}strong{font-size:21px}p{margin:5px 0 12px}hr{margin:14px 0}}
 #info{line-height:1.55;color:#87e2ff;font-size:14px}#wide{max-height:230px;margin-top:12px;cursor:default;touch-action:auto}.legend{flex-wrap:wrap;gap:12px}.legend span{color:#87e2ff}#object{accent-color:#ff778e}#guide{accent-color:#87e2ff}article{position:sticky;top:0;background:#101616;z-index:1;padding-bottom:10px}@media(max-width:790px){article{position:static}}
@@ -14,7 +14,7 @@
 #dragAim{border-color:#b78048}
 @media(max-width:520px){#moves{grid-template-columns:repeat(6,1fr)}#moves button{grid-column:span 2}#moves #dragAim,#moves #nextPocket{grid-column:span 3}header small{display:block;margin-left:23px}}
 </style>
-<main><header><strong><i>↗</i> Fly on the Wall <small style="font-size:12px;letter-spacing:0;white-space:nowrap">v1.1 Drag Aim</small></strong><button id="save">↓ Save diagram</button></header>
+<main><header><strong><i>↗</i> Pocket Science <small style="font-size:12px;letter-spacing:0;white-space:nowrap">v1.1 Drag Aim</small></strong><button id="save">↓ Save diagram</button></header>
 <section><article><svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="-38 -38 1036 1036" aria-label="Pool table and mirrors"></svg><div class="legend"><b>Ball path</b><b>Aim line</b><span id="bankKey">◆ Pocket bank</span><span id="objectKey" style="color:#ff99cb" hidden>◆ Object pocket</span></div><svg id="wide" style="display:none" aria-label="Zoomed out intersection"></svg>
 <div class="moveHead"><b>Move</b><label><input id="pin" type="checkbox">Lock target pocket</label></div>
 <div id="moves" role="group" aria-label="Move">
@@ -394,7 +394,7 @@ $('play').onclick=()=>{
 $('save').onclick=()=>{draw();let link=document.createElement('a');let out=board.cloneNode(true)
 
  out.setAttribute('style','background:#101616')
- link.href=URL.createObjectURL(new Blob([out.outerHTML],{type:'image/svg+xml'}));link.download='FlyOnTheWall.svg';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)}
+ link.href=URL.createObjectURL(new Blob([out.outerHTML],{type:'image/svg+xml'}));link.download='PocketScience.svg';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)}
 preset(2)
 </script></html>
 
