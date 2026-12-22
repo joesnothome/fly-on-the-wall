@@ -2,16 +2,33 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101616;color:#f6f6ed;font:16px system-ui,sans-serif}main{max-width:1320px;margin:auto;padding:0 4vw}header,section,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding:22px 0;border-bottom:1px solid #35413e}strong{font-size:24px;letter-spacing:-1px}strong i{color:#eaff87}button{background:#25302e;border:1px solid #40504b;border-radius:9px;color:inherit;padding:11px 14px;font:600 14px system-ui;cursor:pointer}button:hover{border-color:#eaff87}button.active,#play{background:#deff7e;color:#13211c}section{align-items:flex-start;gap:4%;padding:28px 0}article{flex:1;min-width:0}aside{width:300px}svg{display:block;width:100%;touch-action:none;user-select:none;cursor:crosshair}h1{font-size:29px;letter-spacing:-1px;margin:0}p{color:#bac8c3;line-height:1.5;margin:10px 0 18px}nav button{flex:1;padding:11px 4px}hr{border:none;border-top:1px solid #37423e;margin:20px 0}small{color:#a7b8b2;font-size:14px}label{display:block;margin:12px 0}input{accent-color:#deff7e;width:17px;height:17px;vertical-align:middle;margin:0 8px 0 0}.legend{display:flex;justify-content:center;gap:20px;font-size:14px;color:#cfdbd6}.legend b:before{content:'';display:inline-block;width:26px;border-top:3px solid #deff7e;margin:0 8px 4px 0}.legend b+b:before{border-top:3px dashed #ffb467}#stats{font-size:23px;font-weight:600;margin-bottom:8px}#route{color:#cfdbd6;line-height:1.8}#play{flex:1}.row{margin-top:16px}@media(max-width:790px){section{display:block;padding-top:8px}aside{width:auto;margin:18px 0}header{padding:12px 0}h1{font-size:23px}strong{font-size:21px}p{margin:5px 0 12px}hr{margin:14px 0}}
 #info{line-height:1.55;color:#87e2ff;font-size:14px}#wide{max-height:230px;margin-top:12px;cursor:default;touch-action:auto}.legend{flex-wrap:wrap;gap:12px}.legend span{color:#87e2ff}#object{accent-color:#ff778e}#guide{accent-color:#87e2ff}article{position:sticky;top:0;background:#101616;z-index:1;padding-bottom:10px}@media(max-width:790px){article{position:static}}
-@media(max-width:460px){strong{font-size:18px}header button{padding:9px 8px;font-size:13px}}select{background:#203330;color:white;font:inherit;padding:6px;border:1px solid #45615b;border-radius:6px;max-width:100%}#demo{margin-top:10px}#info{white-space:pre-line}@media(max-width:380px){nav{gap:4px}nav button{font-size:13px;padding-inline:2px}}</style>
+@media(max-width:460px){strong{font-size:18px}header button{padding:9px 8px;font-size:13px}}select{background:#203330;color:white;font:inherit;padding:6px;border:1px solid #45615b;border-radius:6px;max-width:100%}#demo{margin-top:10px}#info{white-space:pre-line}@media(max-width:380px){nav{gap:4px}nav button{font-size:13px;padding-inline:2px}}
+#moves{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#moves button{padding:8px 2px;font-size:clamp(12px,2.9vw,14px);min-height:44px}
+#moves button[aria-pressed=true]{background:#deff7e;color:#13211c}
+#moves button:disabled{opacity:.45;cursor:default}
+.moveHead{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px;border-top:1px solid #35413e;font-size:14px}
+.moveHead label{display:flex;align-items:center;cursor:pointer}
+#moveHint{display:block;margin:8px 0;color:#bac8c3}
+@media(min-width:791px){#board{max-height:calc(100svh - 194px)}}
+</style>
 <main><header><strong><i>↗</i> Fly on the Wall</strong><button id="save">↓ Save diagram</button></header>
-<section><article><svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="-38 -38 1036 1036" aria-label="Pool table and mirrors"></svg><div class="legend"><b>Ball path</b><b>Aim line</b><span id="bankKey">◆ Pocket bank</span><span id="objectKey" style="color:#ff99cb" hidden>◆ Object pocket</span></div><svg id="wide" style="display:none" aria-label="Zoomed out intersection"></svg></article>
+<section><article><svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="-38 -38 1036 1036" aria-label="Pool table and mirrors"></svg><div class="legend"><b>Ball path</b><b>Aim line</b><span id="bankKey">◆ Pocket bank</span><span id="objectKey" style="color:#ff99cb" hidden>◆ Object pocket</span></div><svg id="wide" style="display:none" aria-label="Zoomed out intersection"></svg>
+<div class="moveHead"><b>Move</b><label><input id="pin" type="checkbox">Lock target pocket</label></div>
+<div id="moves" role="group" aria-label="Move">
+<button data-mode="free" aria-pressed="true">Free move</button>
+<button data-mode="cue" aria-pressed="false">Cue ball</button>
+<button data-mode="object" aria-pressed="false">Object ball</button>
+<button data-mode="aim" aria-pressed="false" id="aimMode">Target</button>
+</div>
+<small id="moveHint" aria-live="polite"></small></article>
 <aside><h1>Mirror table lab</h1><p>Drag the white ball on the green table. Tap a mirrored pocket or drag the orange target to aim.</p>
 <nav><button>1 rail</button><button>2 rails</button><button>3 rails</button><button>4 rails</button></nav>
 <small>Rail buttons keep your angle. Reset shot loads the selected example.</small>
 <label><input type="checkbox" id="full">Show full grid</label>
 <small id="count" aria-live="polite"></small>
 <div class="row"><button id="play">▶ Play shot</button><button id="reset">↺ Reset shot</button></div><button id="corner" style="margin-top:10px;width:100%">4 rails to top right</button><hr>
-<label><input id="object" type="checkbox" checked>Object ball</label><small>Drag the pink ball. Tap any pink copy to aim at its center. Tap elsewhere to release.</small>
+<label><input id="object" type="checkbox">Show object ball</label><small>In Free move or Target mode, tap a pink copy to aim at its center.</small>
 <label><input id="guide" type="checkbox" checked>Pocket bank guide</label>
 <div id="panel"><small>Guides follow the same rails in order. A bank through a pocket opening is theoretical.</small>
 <label>Bank from <select id="dest"><option value="cue">Nearest to cue ball</option><option value="object">Nearest to object pocket</option><option value="both">Both</option></select></label>
@@ -224,6 +241,36 @@ function changeRails(i){
 }
 buttons.forEach((e,i)=>e.onclick=()=>changeRails(i));$('reset').onclick=()=>{obj=[322,114];preset(chosen)}
 document.querySelectorAll('input').forEach(e=>e.onchange=draw)
+let moveMode='free'
+const modeButtons=[...document.querySelectorAll('#moves button')]
+function setMode(mode){
+ moveMode=mode
+ const pinned=$('pin').checked
+ $('aimMode').disabled=pinned
+ for(const btn of modeButtons)btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode))
+ $('moveHint').textContent=({cue:'Drag only the white ball.',object:'Drag only the pink ball.',aim:'Tap or drag to aim. Both balls stay in place.',free:pinned?'Drag a ball. The orange target stays fixed.':'Drag a ball or tap the table to aim.'})[mode]
+}
+for(const btn of modeButtons)btn.onclick=()=>{
+ if(btn.dataset.mode==='object')$('object').checked=true
+ setMode(btn.dataset.mode)
+ draw()
+}
+$('object').onchange=()=>{
+ if(!$('object').checked){
+ if(moveMode==='object')setMode('free')
+ if(savedAim)savedAim.lock=-1
+ }
+ draw()
+}
+$('pin').onchange=()=>{
+ if($('pin').checked){
+ lock=-1
+ if(savedAim)savedAim.lock=-1
+ }
+ setMode(moveMode==='aim'?'free':moveMode)
+ draw()
+}
+setMode('free')
 function pos(e){let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());return [p.x,960-p.y]}
 function move(e){
  if(drag!=='object'||lock>=0)savedAim=null
@@ -233,11 +280,22 @@ function move(e){
  else{lock=-1;const v=board.viewBox.baseVal;b=[clamp(x,v.x+38,v.x+v.width-38),clamp(y,960-v.y-v.height+38,960-v.y-38)];let q=b.map(v=>Math.round(v/240)*240);if($('snap').checked&&Math.hypot(q[0]-x,q[1]-y)<45)b=q}
  buttons.forEach(e=>e.classList.remove('active'));draw()
 }
-board.onpointerdown=e=>{let [x,y]=pos(e);let dc=Math.hypot(x-a[0],y-a[1]),i=$('object').checked?copies().findIndex((p,j)=>shownTiles.has(j)&&Math.hypot(x-p[0],y-p[1])<27):-1
- if(i>0){savedAim=null;lock=i;buttons.forEach(e=>e.classList.remove('active'));draw();return}
- drag=i===0&&Math.hypot(x-obj[0],y-obj[1])<=dc?'object':dc<32?'cue':'aim';dragId=e.pointerId;board.setPointerCapture(e.pointerId);move(e)}
+board.onpointerdown=e=>{
+ if(drag||e.isPrimary===false||e.button>0)return
+ const [x,y]=pos(e),dc=Math.hypot(x-a[0],y-a[1])
+ const distance=$('object').checked?Math.hypot(x-obj[0],y-obj[1]):Infinity
+ let next=moveMode
+ if(next==='free')next=distance<27&&distance<=dc?'object':dc<32?'cue':'aim'
+ if(next==='cue'&&dc>=32||next==='object'&&distance>=27)return
+ if(next==='aim'){
+ if($('pin').checked)return
+ const i=$('object').checked?copies().findIndex((p,j)=>j>0&&shownTiles.has(j)&&Math.hypot(x-p[0],y-p[1])<27):-1
+ if(i>0){savedAim=null;lock=i;buttons.forEach(btn=>btn.classList.remove('active'));draw();return}
+ }
+ drag=next;dragId=e.pointerId;board.setPointerCapture(dragId);move(e)
+}
 board.onlostpointercapture=()=>{drag=null;draw()}
-board.onpointermove=e=>{if(board.hasPointerCapture(e.pointerId))move(e)}
+board.onpointermove=e=>{if(drag&&dragId===e.pointerId&&board.hasPointerCapture(e.pointerId))move(e)}
 $('play').onclick=()=>{
  draw();let ps=shot.path,start=performance.now()
  function tick(t){let d=(t-start)*.32
