@@ -6,7 +6,7 @@
 #moves{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #moves button{padding:8px 2px;font-size:clamp(12px,2.9vw,14px);min-height:44px}
 #moves button[aria-pressed=true]{background:#deff7e;color:#13211c}
-#moves button:disabled{opacity:.45;cursor:default}
+#nextPocket{color:#ffbd77;border-color:#b78048}#moves button:disabled{opacity:.45;cursor:default}
 .moveHead{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px;border-top:1px solid #35413e;font-size:14px}
 .moveHead label{display:flex;align-items:center;cursor:pointer}
 #moveHint{display:block;margin:8px 0;color:#bac8c3}
@@ -19,23 +19,23 @@
 <button data-mode="free" aria-pressed="true">Free move</button>
 <button data-mode="cue" aria-pressed="false">Cue ball</button>
 <button data-mode="object" aria-pressed="false">Object ball</button>
-<button data-mode="aim" aria-pressed="false" id="aimMode">Target</button>
+<button id="nextPocket">Next pocket</button>
 </div>
+<div id="targetName" style="margin-top:10px;color:#ffbd77;font-size:14px" aria-live="polite"></div>
 <small id="moveHint" aria-live="polite"></small></article>
-<aside><h1>Mirror table lab</h1><p>Drag the white ball on the green table. Tap a mirrored pocket or drag the orange target to aim.</p>
+<aside><h1>Mirror table lab</h1><p>Drag the white ball on the green table. Use Next pocket to cycle clockwise through bank shots with the selected rail count.</p>
 <nav><button>1 rail</button><button>2 rails</button><button>3 rails</button><button>4 rails</button></nav>
 <small>Rail buttons keep your angle. Reset shot loads the selected example.</small>
 <label><input type="checkbox" id="full">Show full grid</label>
 <small id="count" aria-live="polite"></small>
 <div class="row"><button id="play">▶ Play shot</button><button id="reset">↺ Reset shot</button></div><button id="corner" style="margin-top:10px;width:100%">4 rails to top right</button><hr>
-<label><input id="object" type="checkbox">Show object ball</label><small>In Free move or Target mode, tap a pink copy to aim at its center.</small>
+<label><input id="object" type="checkbox">Show object ball</label><small>Adds the pink ball to the target cycle after the six pockets.</small>
 <label><input id="guide" type="checkbox" checked>Pocket bank guide</label>
 <div id="panel"><small>Guides follow the same rails in order. A bank through a pocket opening is theoretical.</small>
 <label>Bank from <select id="dest"><option value="cue">Nearest to cue ball</option><option value="object">Nearest to object pocket</option><option value="both">Both</option></select></label>
 <label><input type="checkbox" id="finish" checked>Show bank rebounds</label>
 <div id="info"></div><button id="demo">Middle pocket example</button></div><hr>
 <div id="stats"></div><div id="route"></div><hr>
-<label><input type="checkbox" id="snap" checked>Snap to pockets</label>
 <label><input type="checkbox" id="aim" checked>Show straight aim line</label>
 <label><input type="checkbox" id="numbers" checked>Number rail contacts</label>
 <label><input type="checkbox" id="diamonds" checked>Show diamonds</label>
@@ -85,7 +85,8 @@ let obj=[322,114],lock=-1
 const grid=[[0,0]]
 for(let x=-5;x<=5;x++)for(let y=-5;y<=5;y++)if(x||y)grid.push([x,y])
 const tileId=(x,y)=>grid.findIndex(([u,v])=>x===u&&y===v)
-const copies=()=>grid.map(([x,y])=>[480*x+(x%2?480-obj[0]:obj[0]),240*y+(y%2?240-obj[1]:obj[1])])
+const mirror=([x,y],[u,v])=>[480*x+(x%2?480-u:u),240*y+(y%2?240-v:v)]
+const copies=()=>grid.map(cell=>mirror(cell,obj))
 const sub=(p,q)=>[p[0]-q[0],p[1]-q[1]],cross=(u,v)=>u[0]*v[1]-u[1]*v[0]
 const pockets=[[0,0],[240,0],[480,0],[0,240],[240,240],[480,240]]
 const names=['Bottom left','Bottom middle','Bottom right','Top left','Top middle','Top right']
@@ -105,11 +106,50 @@ function reference(origin,b,shot){
  }
  return options.sort((x,y)=>x.d-y.d||Number(x.opening)-Number(y.opening))[0]
 }
+function currentTarget(){
+ if(lock>=0)return 6
+ const end=real(b),i=nearest(end)
+ return Math.hypot(...sub(end,pockets[i]))<1e-7?i:-1
+}
+function nextPocket(){
+ if($('pin').checked)return
+ const order=[3,4,5,2,1,0]
+ if($('object').checked)order.push(6)
+ const start=order.indexOf(currentTarget()),n=chosen+1
+ const dir=sub(b,a)
+ for(let k=1;k<=order.length;k++){
+ const id=order[(start+k)%order.length]
+ let best=null
+ // Each reflected cell is one rail farther for each horizontal or vertical step.
+ grid.forEach((cell,index)=>{
+ if(Math.abs(cell[0])+Math.abs(cell[1])!==n)return
+ const target=mirror(cell,id===6?obj:pockets[id])
+ const route=trace(a,target)
+ if(route.blocked||route.contacts.length!==n)return
+ const delta=sub(target,a)
+ const angle=Math.atan2(Math.abs(cross(dir,delta)),dir[0]*delta[0]+dir[1]*delta[1])
+ let shared=0
+ while(shared<n&&route.contacts[shared].rail===shot.contacts[shared]?.rail)shared++
+ const score=shared*4-angle
+ if(!best||score>best.score)best={target,index,score}
+ })
+ if(!best)continue
+ b=best.target
+ lock=id===6?best.index:-1
+ savedAim=null
+ draw()
+ return
+ }
+ $('targetName').textContent='No clear bank. Move the cue ball slightly.'
+}
+$('nextPocket').onclick=nextPocket
 function draw(){
  if(!$('object').checked)lock=-1
  if(lock>=0)b=copies()[lock]
  cancelAnimationFrame(frame)
  shot=trace(a,b)
+ const id=currentTarget()
+ $('targetName').textContent='Target · '+(id===6?'Object ball':names[id]||'Rail point')
  let {path,contacts,blocked,end}=shot
  const enabled=$('guide').checked,blue='#83dfff'
  const mode=$('dest').value,pink='#ff99cb',refs=[]
@@ -242,13 +282,13 @@ function changeRails(i){
 buttons.forEach((e,i)=>e.onclick=()=>changeRails(i));$('reset').onclick=()=>{obj=[322,114];preset(chosen)}
 document.querySelectorAll('input').forEach(e=>e.onchange=draw)
 let moveMode='free'
-const modeButtons=[...document.querySelectorAll('#moves button')]
+const modeButtons=[...document.querySelectorAll('#moves button[data-mode]')]
 function setMode(mode){
  moveMode=mode
  const pinned=$('pin').checked
- $('aimMode').disabled=pinned
+ $('nextPocket').disabled=pinned
  for(const btn of modeButtons)btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode))
- $('moveHint').textContent=({cue:'Drag only the white ball.',object:'Drag only the pink ball.',aim:'Tap or drag to aim. Both balls stay in place.',free:pinned?'Drag a ball. The orange target stays fixed.':'Drag a ball or tap the table to aim.'})[mode]
+ $('moveHint').textContent=({cue:'Drag only the white ball.',object:'Drag only the pink ball.',free:pinned?'Drag a ball. The orange target stays fixed.':'Drag either visible ball to reposition it.'})[mode]
 }
 for(const btn of modeButtons)btn.onclick=()=>{
  if(btn.dataset.mode==='object')$('object').checked=true
@@ -258,7 +298,8 @@ for(const btn of modeButtons)btn.onclick=()=>{
 $('object').onchange=()=>{
  if(!$('object').checked){
  if(moveMode==='object')setMode('free')
- if(savedAim)savedAim.lock=-1
+ if(savedAim?.lock>=0)savedAim=null
+ if(lock>=0){lock=-1;nextPocket();return}
  }
  draw()
 }
@@ -267,7 +308,7 @@ $('pin').onchange=()=>{
  lock=-1
  if(savedAim)savedAim.lock=-1
  }
- setMode(moveMode==='aim'?'free':moveMode)
+ setMode(moveMode)
  draw()
 }
 setMode('free')
@@ -277,21 +318,16 @@ function move(e){
  let [x,y]=pos(e),clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
  if(drag==='cue')a=[clamp(x,2,478),clamp(y,2,238)]
  else if(drag==='object')obj=[clamp(x,16,464),clamp(y,16,224)]
- else{lock=-1;const v=board.viewBox.baseVal;b=[clamp(x,v.x+38,v.x+v.width-38),clamp(y,960-v.y-v.height+38,960-v.y-38)];let q=b.map(v=>Math.round(v/240)*240);if($('snap').checked&&Math.hypot(q[0]-x,q[1]-y)<45)b=q}
- buttons.forEach(e=>e.classList.remove('active'));draw()
+ draw()
 }
 board.onpointerdown=e=>{
  if(drag||e.isPrimary===false||e.button>0)return
  const [x,y]=pos(e),dc=Math.hypot(x-a[0],y-a[1])
  const distance=$('object').checked?Math.hypot(x-obj[0],y-obj[1]):Infinity
  let next=moveMode
- if(next==='free')next=distance<27&&distance<=dc?'object':dc<32?'cue':'aim'
+ if(next==='free')next=distance<27&&distance<=dc?'object':dc<32?'cue':null
  if(next==='cue'&&dc>=32||next==='object'&&distance>=27)return
- if(next==='aim'){
- if($('pin').checked)return
- const i=$('object').checked?copies().findIndex((p,j)=>j>0&&shownTiles.has(j)&&Math.hypot(x-p[0],y-p[1])<27):-1
- if(i>0){savedAim=null;lock=i;buttons.forEach(btn=>btn.classList.remove('active'));draw();return}
- }
+ if(!next)return
  drag=next;dragId=e.pointerId;board.setPointerCapture(dragId);move(e)
 }
 board.onlostpointercapture=()=>{drag=null;draw()}
