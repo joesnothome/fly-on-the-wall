@@ -3,7 +3,7 @@
 *{box-sizing:border-box}body{margin:0;background:#101616;color:#f6f6ed;font:16px system-ui,sans-serif}main{max-width:1320px;margin:auto;padding:0 4vw}header,section,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding:22px 0;border-bottom:1px solid #35413e}strong{font-size:24px;letter-spacing:-1px}strong i{color:#eaff87}button{background:#25302e;border:1px solid #40504b;border-radius:9px;color:inherit;padding:11px 14px;font:600 14px system-ui;cursor:pointer}button:hover{border-color:#eaff87}button.active,#play{background:#deff7e;color:#13211c}section{align-items:flex-start;gap:4%;padding:28px 0}article{flex:1;min-width:0}aside{width:300px}svg{display:block;width:100%;touch-action:none;user-select:none;cursor:crosshair}h1{font-size:29px;letter-spacing:-1px;margin:0}p{color:#bac8c3;line-height:1.5;margin:10px 0 18px}nav button{flex:1;padding:11px 4px}hr{border:none;border-top:1px solid #37423e;margin:20px 0}small{color:#a7b8b2;font-size:14px}label{display:block;margin:12px 0}input{accent-color:#deff7e;width:17px;height:17px;vertical-align:middle;margin:0 8px 0 0}.legend{display:flex;justify-content:center;gap:20px;font-size:14px;color:#cfdbd6}.legend b:before{content:'';display:inline-block;width:26px;border-top:3px solid #deff7e;margin:0 8px 4px 0}.legend b+b:before{border-top:3px dashed #ffb467}#stats{font-size:23px;font-weight:600;margin-bottom:8px}#route{color:#cfdbd6;line-height:1.8}#play{flex:1}.row{margin-top:16px}@media(max-width:790px){section{display:block;padding-top:8px}aside{width:auto;margin:18px 0}header{padding:12px 0}h1{font-size:23px}strong{font-size:21px}p{margin:5px 0 12px}hr{margin:14px 0}}
 #info{line-height:1.55;color:#87e2ff;font-size:14px}#wide{max-height:230px;margin-top:12px;cursor:default;touch-action:auto}.legend{flex-wrap:wrap;gap:12px}.legend span{color:#87e2ff}#object{accent-color:#ff778e}#guide{accent-color:#87e2ff}article{position:sticky;top:0;background:#101616;z-index:1;padding-bottom:10px}@media(max-width:790px){article{position:static}}
 @media(max-width:460px){strong{font-size:18px}header button{padding:9px 8px;font-size:13px}}select{background:#203330;color:white;font:inherit;padding:6px;border:1px solid #45615b;border-radius:6px;max-width:100%}#demo{margin-top:10px}#info{white-space:pre-line}@media(max-width:380px){nav{gap:4px}nav button{font-size:13px;padding-inline:2px}}
-#moves{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#moves{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #moves button{padding:8px 2px;font-size:clamp(12px,2.9vw,14px);min-height:44px}
 #moves button[aria-pressed=true]{background:#deff7e;color:#13211c}
 #nextPocket{color:#ffbd77;border-color:#b78048}#moves button:disabled{opacity:.45;cursor:default}
@@ -12,15 +12,16 @@
 #moveHint{display:block;margin:8px 0;color:#bac8c3}
 @media(min-width:791px){#board{max-height:calc(100svh - 194px)}}
 #dragAim{border-color:#b78048}
-@media(max-width:520px){#moves{grid-template-columns:repeat(6,1fr)}#moves button{grid-column:span 2}#moves #dragAim,#moves #nextPocket{grid-column:span 3}header small{display:block;margin-left:23px}}
+@media(max-width:520px){#moves{grid-template-columns:repeat(6,1fr)}#moves button{grid-column:span 2}header small{display:block;margin-left:23px}}
 </style>
-<main><header><strong><i>↗</i> Fly on the Wall <small style="font-size:12px;letter-spacing:0;white-space:nowrap">v1.1 Drag Aim</small></strong><button id="save">↓ Save diagram</button></header>
+<main><header><strong><i>↗</i> Fly on the Wall <small style="font-size:12px;letter-spacing:0;white-space:nowrap">v1.2 First Rail</small></strong><button id="save">↓ Save diagram</button></header>
 <section><article><svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="-38 -38 1036 1036" aria-label="Pool table and mirrors"></svg><div class="legend"><b>Ball path</b><b>Aim line</b><span id="bankKey">◆ Pocket bank</span><span id="objectKey" style="color:#ff99cb" hidden>◆ Object pocket</span></div><svg id="wide" style="display:none" aria-label="Zoomed out intersection"></svg>
 <div class="moveHead"><b>Move</b><label><input id="pin" type="checkbox">Lock target pocket</label></div>
 <div id="moves" role="group" aria-label="Move">
 <button data-mode="free" aria-pressed="true">Free move</button>
 <button data-mode="cue" aria-pressed="false">Cue ball</button>
 <button data-mode="object" aria-pressed="false">Object ball</button>
+<button id="firstRail" data-mode="rail" aria-pressed="false">First rail</button>
 <button id="dragAim" data-mode="aim" aria-pressed="false">Drag aim</button>
 <button id="nextPocket">Next pocket</button>
 </div>
@@ -248,6 +249,9 @@ function draw(){
  circle(q,$('numbers').checked?14:6,q===p?lime:orange)
  if($('numbers').checked)s+='<text x="'+q[0]+'" y="'+(966-q[1])+'" text-anchor="middle" font-family="Arial" font-size="17" font-weight="bold" fill="#142623">'+(i+1)+'</text>'
  }})
+ if(contacts.length&&!$('pin').checked&&(moveMode==='rail'||moveMode==='free'||drag==='rail')){
+ circle(contacts[0].p,moveMode==='rail'?23:19,'none',lime,2)
+ }
  circle(path.at(-1),14,'none',lime,4)
  if($('object').checked)copies().forEach((p,i)=>{
  if(!tiles.has(i))return
@@ -269,6 +273,11 @@ $('demo').onclick=()=>{preset(0);a=[105,112];b=[240,480];$('aim').checked=$('fin
 $('corner').onclick=()=>{preset(3);a=[322,25];b=[1440,720];$('aim').checked=true;draw()}
 let savedAim=null
 function preset(i){savedAim=null;$('full').checked=false;if(!['cue','object','both'].includes($('dest').value))$('dest').value='cue';lock=-1;chosen=i;[a,b]=presets[i];buttons.forEach((e,j)=>e.classList.toggle('active',i===j));draw()}
+function extendedTarget(target,hit){
+ const out=a.map((v,j)=>v+(target[j]-v)*hit.t)
+ out[hit.i]=hit.k
+ return out.map(v=>Math.abs(v-Math.round(v/240)*240)<1e-8?Math.round(v/240)*240:v)
+}
 function changeRails(i){
  const target=savedAim?.target||b
  const hits=crossings(a,target)
@@ -280,9 +289,7 @@ function changeRails(i){
  }else{
  // Follow the original ray to the boundary after the requested rebounds.
  const hit=hits[i+1]
- b=a.map((v,j)=>v+(target[j]-v)*hit.t)
- b[hit.i]=hit.k
- b=b.map(v=>Math.abs(v-Math.round(v/240)*240)<1e-8?Math.round(v/240)*240:v)
+ b=extendedTarget(target,hit)
  lock=-1
  }
  buttons.forEach((e,j)=>e.classList.toggle('active',j===i))
@@ -295,9 +302,9 @@ const modeButtons=[...document.querySelectorAll('#moves button[data-mode]')]
 function setMode(mode){
  moveMode=mode
  const pinned=$('pin').checked
- $('dragAim').disabled=$('nextPocket').disabled=pinned
+ $('firstRail').disabled=$('dragAim').disabled=$('nextPocket').disabled=pinned
  for(const btn of modeButtons)btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode))
- $('moveHint').textContent=({aim:'Drag the orange ring or tap a pocket. Green table keeps the rail count. Mirrored pockets set the exact aim.',cue:'Drag only the white ball.',object:'Drag only the pink ball.',free:pinned?'Drag a ball. The orange target stays fixed.':'Drag either visible ball to reposition it.'})[mode]
+ $('moveHint').textContent=({rail:'Drag 1 along the cushion or tap another rail on the green table. The orange target follows.',aim:'Drag the orange ring or tap a pocket. Green table keeps the rail count. Mirrored pockets set the exact aim.',cue:'Drag only the white ball.',object:'Drag only the pink ball.',free:pinned?'Drag a ball. The orange target stays fixed.':'Drag a ball or slide marker 1 along its rail.'})[mode]
 }
 for(const btn of modeButtons)btn.onclick=()=>{
  if(btn.dataset.mode==='object')$('object').checked=true
@@ -317,7 +324,7 @@ $('pin').onchange=()=>{
  lock=-1
  if(savedAim)savedAim.lock=-1
  }
- setMode(moveMode==='aim'?'free':moveMode)
+ setMode(['aim','rail'].includes(moveMode)?'free':moveMode)
  draw()
 }
 setMode('free')
@@ -359,7 +366,30 @@ function finishAim(){
  buttons.forEach((btn,j)=>btn.classList.toggle('active',j===chosen))
  draw()
 }
+let railDrag=null
+function beginRail(x,y,grab){
+ const p=grab?shot.contacts[0].p:[x,y]
+ const [distance,axis,edge]=[[Math.abs(p[0]),0,0],[Math.abs(p[0]-480),0,480],[Math.abs(p[1]),1,0],[Math.abs(p[1]-240),1,240]].sort((u,v)=>u[0]-v[0])[0]
+ if(distance>36||p[1-axis]<-30||p[1-axis]>(axis?480:240)+30)return false
+ railDrag={axis,edge,offset:p[1-axis]-[x,y][1-axis],last:grab?p[1-axis]:null}
+ return true
+}
+function slideRail(e){
+ if(!railDrag||$('pin').checked)return
+ const {axis,edge,offset,last}=railDrag
+ const u=Math.min((axis?480:240)-.01,Math.max(.01,pos(e)[1-axis]+offset))
+ if(last!==null&&Math.abs(u-last)<1e-7)return
+ railDrag.last=u
+ const first=axis?[u,edge]:[edge,u]
+ const hit=crossings(a,first)[chosen+1]
+ if(!hit)return
+ lock=-1
+ savedAim=null
+ b=extendedTarget(first,hit)
+ draw()
+}
 function move(e){
+ if(drag==='rail'){slideRail(e);return}
  if(drag==='aim'){aimAt(e);return}
  if(drag!=='object'||lock>=0)savedAim=null
  let [x,y]=pos(e),clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
@@ -372,6 +402,9 @@ board.onpointerdown=e=>{
  const [x,y]=pos(e),dc=Math.hypot(x-a[0],y-a[1])
  const distance=$('object').checked?Math.hypot(x-obj[0],y-obj[1]):Infinity
  let next=moveMode
+ const grab=shot.contacts.length>0&&Math.hypot(...sub(shot.contacts[0].p,[x,y]))<28
+ if(next==='free'&&grab&&dc>32&&distance>27&&!$('pin').checked)next='rail'
+ if(next==='rail'&&($('pin').checked||!beginRail(x,y,grab)))return
  if(next==='free'&&!$('pin').checked&&Math.hypot(x-b[0],y-b[1])<30&&dc>32&&distance>27)next='aim'
  if(next==='aim'&&$('pin').checked)return
  if(next==='free')next=distance<27&&distance<=dc?'object':dc<32?'cue':null
@@ -380,9 +413,10 @@ board.onpointerdown=e=>{
  drag=next;dragId=e.pointerId;board.setPointerCapture(dragId);move(e)
 }
 board.onpointerup=e=>{
+ if(drag==='rail'&&dragId===e.pointerId)slideRail(e)
  if(drag==='aim'&&dragId===e.pointerId){aimAt(e);drag=null;finishAim()}
 }
-board.onlostpointercapture=()=>{preview=null;drag=null;draw()}
+board.onlostpointercapture=()=>{railDrag=null;preview=null;drag=null;draw()}
 board.onpointermove=e=>{if(drag&&dragId===e.pointerId&&board.hasPointerCapture(e.pointerId))move(e)}
 $('play').onclick=()=>{
  draw();let ps=shot.path,start=performance.now()
