@@ -2,11 +2,11 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101616;color:#f6f6ed;font:16px system-ui,sans-serif}main{max-width:1320px;margin:auto;padding:0 4vw}header,section,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding:22px 0;border-bottom:1px solid #35413e}strong{font-size:24px;letter-spacing:-1px}strong i{color:#eaff87}button{background:#25302e;border:1px solid #40504b;border-radius:9px;color:inherit;padding:11px 14px;font:600 14px system-ui;cursor:pointer}button:hover{border-color:#eaff87}button.active,#play{background:#deff7e;color:#13211c}section{align-items:flex-start;gap:4%;padding:28px 0}article{flex:1;min-width:0}aside{width:300px}svg{display:block;width:100%;touch-action:none;user-select:none;cursor:crosshair}h1{font-size:29px;letter-spacing:-1px;margin:0}p{color:#bac8c3;line-height:1.5;margin:10px 0 18px}nav button{flex:1;padding:11px 4px}hr{border:none;border-top:1px solid #37423e;margin:20px 0}small{color:#a7b8b2;font-size:14px}label{display:block;margin:12px 0}input{accent-color:#deff7e;width:17px;height:17px;vertical-align:middle;margin:0 8px 0 0}.legend{display:flex;justify-content:center;gap:20px;font-size:14px;color:#cfdbd6}.legend b:before{content:'';display:inline-block;width:26px;border-top:3px solid #deff7e;margin:0 8px 4px 0}.legend b+b:before{border-top:3px dashed #ffb467}#stats{font-size:23px;font-weight:600;margin-bottom:8px}#route{color:#cfdbd6;line-height:1.8}#play{flex:1}.row{margin-top:16px}@media(max-width:790px){section{display:block;padding-top:8px}aside{width:auto;margin:18px 0}header{padding:12px 0}h1{font-size:23px}strong{font-size:21px}p{margin:5px 0 12px}hr{margin:14px 0}}
 #info{line-height:1.55;color:#87e2ff;font-size:14px}#wide{max-height:230px;margin-top:12px;cursor:default;touch-action:auto}.legend{flex-wrap:wrap;gap:12px}.legend span{color:#87e2ff}#object{accent-color:#ff778e}#guide{accent-color:#87e2ff}article{position:sticky;top:0;background:#101616;z-index:1;padding-bottom:10px}@media(max-width:790px){article{position:static}}
-@media(max-width:460px){strong{font-size:18px}header button{padding:9px 8px;font-size:13px}}select{background:#203330;color:white;font:inherit;padding:6px;border:1px solid #45615b;border-radius:6px;max-width:100%}#demo{margin-top:10px}#info{white-space:pre-line}</style>
+@media(max-width:460px){strong{font-size:18px}header button{padding:9px 8px;font-size:13px}}select{background:#203330;color:white;font:inherit;padding:6px;border:1px solid #45615b;border-radius:6px;max-width:100%}#demo{margin-top:10px}#info{white-space:pre-line}@media(max-width:380px){nav{gap:4px}nav button{font-size:13px;padding-inline:2px}}</style>
 <main><header><strong><i>↗</i> Fly on the Wall</strong><button id="save">↓ Save diagram</button></header>
-<section><article><svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="-38 -38 1036 796" aria-label="Pool table and mirrors"></svg><div class="legend"><b>Ball path</b><b>Aim line</b><span id="bankKey">◆ Pocket bank</span><span id="objectKey" style="color:#ff99cb" hidden>◆ Object pocket</span></div><svg id="wide" style="display:none" aria-label="Zoomed out intersection"></svg></article>
+<section><article><svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="-38 -38 1036 1036" aria-label="Pool table and mirrors"></svg><div class="legend"><b>Ball path</b><b>Aim line</b><span id="bankKey">◆ Pocket bank</span><span id="objectKey" style="color:#ff99cb" hidden>◆ Object pocket</span></div><svg id="wide" style="display:none" aria-label="Zoomed out intersection"></svg></article>
 <aside><h1>Mirror table lab</h1><p>Drag the white ball on the green table. Tap a mirrored pocket or drag the orange target to aim.</p>
-<nav><button>1 rail</button><button>2 rails</button><button>3 rails</button></nav>
+<nav><button>1 rail</button><button>2 rails</button><button>3 rails</button><button>4 rails</button></nav>
 <label><input type="checkbox" id="full">Show full grid</label>
 <small id="count" aria-live="polite"></small>
 <div class="row"><button id="play">▶ Play shot</button><button id="reset">↺ Reset</button></div><hr>
@@ -24,12 +24,12 @@
 <hr><small>Pink balls are target markers only. Ideal 2:1 tables. Equal angles at each cushion, with point pockets and no spin, friction or ball radius. Angles are measured from the cushion. Diamond counts start at the left or bottom.</small></aside></section></main>
 <script>
 const $=id=>document.getElementById(id),board=$('board'), buttons=[...document.querySelectorAll('nav button')]
-const presets=[[[73,162],[480,480]],[[190,60],[960,480]],[[190,60],[720,720]]]
+const presets=[[[73,162],[480,480]],[[190,60],[960,480]],[[190,60],[720,720]],[[255,85],[960,960]]]
 let shownTiles,dragId=0,a,b,chosen=2,drag,frame,shot
 const fold=(x,w)=>w-Math.abs(x%(2*w)-w),real=([x,y])=>[fold(x,480),fold(y,240)]
 function trace(a,b,guide=false){
  const dx=b[0]-a[0],dy=b[1]-a[1],hits=[]
- for(const [i,w,max,d] of [[0,480,960,dx],[1,240,720,dy]]){
+ for(const [i,w,max,d] of [[0,480,960,dx],[1,240,960,dy]]){
  for(let k=w;k<max;k+=w)if(b[i]>k)hits.push({t:(k-a[i])/d,i,k})
  }
  hits.sort((u,v)=>u.t-v.t)
@@ -43,9 +43,9 @@ function trace(a,b,guide=false){
  if(!blocked)path.push(real(b))
  return {path,contacts,blocked,end}
 }
-const pt=([x,y])=>[x,720-y],lime='#deff7e',orange='#ffb467'
+const pt=([x,y])=>[x,960-y],lime='#deff7e',orange='#ffb467'
 let obj=[322,114],lock=-1
-const copies=()=>Array.from({length:6},(_,i)=>[i%2?960-obj[0]:obj[0],i<2?obj[1]:i<4?480-obj[1]:480+obj[1]])
+const copies=()=>Array.from({length:8},(_,i)=>[i%2?960-obj[0]:obj[0],i<2?obj[1]:i<4?480-obj[1]:i<6?480+obj[1]:960-obj[1]])
 const sub=(p,q)=>[p[0]-q[0],p[1]-q[1]],cross=(u,v)=>u[0]*v[1]-u[1]*v[0]
 const pockets=[[0,0],[240,0],[480,0],[0,240],[240,240],[480,240]]
 const names=['Bottom left','Bottom middle','Bottom right','Top left','Top middle','Top right']
@@ -97,7 +97,7 @@ function draw(){
  tiles.add(tile)
  }
  }
- if($('full').checked||blocked)for(let i=1;i<6;i++)tiles.add(i)
+ if($('full').checked||blocked)for(let i=1;i<8;i++)tiles.add(i)
  else{includeRoute(shot);for(const r of refs)if(r.bank)includeRoute(r.bank.g)}
  const count=tiles.size-1
  const summary='1 active table · '+count+' mirrored table'+(count===1?'':'s')
@@ -107,19 +107,19 @@ function draw(){
  if(!board.hasPointerCapture?.(dragId)){
  const width=[...tiles].some(i=>i%2)?960:480
  const height=240*(1+Math.floor(Math.max(...tiles)/2))
- board.setAttribute('viewBox',[-38,720-height-38,width+76,height+76].join(' '))
+ board.setAttribute('viewBox',[-38,960-height-38,width+76,height+76].join(' '))
  }
- let s='<rect x="-38" y="-38" width="1036" height="796" rx="24" fill="#101616"/>'
- const circle=(p,r,c,stroke='none',w=3)=>s+='<circle cx="'+p[0]+'" cy="'+(720-p[1])+'" r="'+r+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+w+'"/>'
+ let s='<rect x="-38" y="-38" width="1036" height="1036" rx="24" fill="#101616"/>'
+ const circle=(p,r,c,stroke='none',w=3)=>s+='<circle cx="'+p[0]+'" cy="'+(960-p[1])+'" r="'+r+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+w+'"/>'
  const line=(ps,c,w,d='')=>s+='<polyline points="'+ps.map(pt).join(' ')+'" fill="none" stroke="'+c+'" stroke-linejoin="round" stroke-width="'+w+'" stroke-dasharray="'+(d||'none')+'"/>'
- for(let x=0;x<2;x++)for(let y=0;y<3;y++){
+ for(let x=0;x<2;x++)for(let y=0;y<4;y++){
  if(!tiles.has(2*y+x))continue
  let live=!x&&!y
- s+='<rect x="'+480*x+'" y="'+240*(2-y)+'" width="480" height="240" fill="'+(live?'#096752':(x+y)%2?'#223b37':'#1c3431')+'" stroke="#708e83" stroke-width="3"/>'
+ s+='<rect x="'+480*x+'" y="'+240*(3-y)+'" width="480" height="240" fill="'+(live?'#096752':(x+y)%2?'#223b37':'#1c3431')+'" stroke="#708e83" stroke-width="3"/>'
  }
  const visible=([x,y])=>[...tiles].some(i=>Math.abs(x-480*(i%2)-240)<=240&&Math.abs(y-240*Math.floor(i/2)-120)<=120)
- if($('diamonds').checked)for(let x=0;x<=960;x+=60)for(let y=0;y<=720;y+=60)if(visible([x,y])&&(!(x%480)||!(y%240)))circle([x,y],3,'#9bb7ad')
- for(let x=0;x<=960;x+=240)for(let y=0;y<=720;y+=240)if(visible([x,y]))circle([x,y],11,'#091211','#78948a',2)
+ if($('diamonds').checked)for(let x=0;x<=960;x+=60)for(let y=0;y<=960;y+=60)if(visible([x,y])&&(!(x%480)||!(y%240)))circle([x,y],3,'#9bb7ad')
+ for(let x=0;x<=960;x+=240)for(let y=0;y<=960;y+=240)if(visible([x,y]))circle([x,y],11,'#091211','#78948a',2)
  $('panel').hidden=!enabled
  let finishPoint=null
  if(enabled){
@@ -141,7 +141,7 @@ function draw(){
  line([[x-8,y],[x,y+8],[x+8,y],[x,y-8],[x-8,y]],color,4)
  for(let j=1;j<(show?g.path.length:2);j++){
  const [x,y]=g.path[j-1],[u,v]=g.path[j]
- if(Math.hypot(u-x,v-y)>58)s+='<path transform="translate('+((x+u)/2)+' '+(720-(y+v)/2)+') rotate('+Math.atan2(y-v,u-x)*180/Math.PI+')" d="M-8 -8L11 0L-8 8Z" fill="'+color+'"/>'
+ if(Math.hypot(u-x,v-y)>58)s+='<path transform="translate('+((x+u)/2)+' '+(960-(y+v)/2)+') rotate('+Math.atan2(y-v,u-x)*180/Math.PI+')" d="M-8 -8L11 0L-8 8Z" fill="'+color+'"/>'
  }
  messages.push(prefix+' → '+label+'\n'+g.contacts.map(c=>c.rail+' '+c.diamond.toFixed(2)).join(' → ')+(opening?'\nThrough center pocket · theoretical only':''))
  }
@@ -152,12 +152,12 @@ function draw(){
  line(path,lime,6)
  for(let i=1;i<path.length;i++){
  let [x,y]=path[i-1],[u,v]=path[i],l=Math.hypot(u-x,v-y)
- if(l>58)s+='<path transform="translate('+((x+u)/2)+' '+(720-(y+v)/2)+') rotate('+Math.atan2(y-v,u-x)*180/Math.PI+')" d="M-9 -9L12 0L-9 9Z" fill="'+lime+'"/>'
+ if(l>58)s+='<path transform="translate('+((x+u)/2)+' '+(960-(y+v)/2)+') rotate('+Math.atan2(y-v,u-x)*180/Math.PI+')" d="M-9 -9L12 0L-9 9Z" fill="'+lime+'"/>'
  }
  contacts.forEach(({p,u},i)=>{
  for(let q of [p,...(i&&$('aim').checked?[u]:[])]){
  circle(q,$('numbers').checked?14:6,q===p?lime:orange)
- if($('numbers').checked)s+='<text x="'+q[0]+'" y="'+(726-q[1])+'" text-anchor="middle" font-family="Arial" font-size="17" font-weight="bold" fill="#142623">'+(i+1)+'</text>'
+ if($('numbers').checked)s+='<text x="'+q[0]+'" y="'+(966-q[1])+'" text-anchor="middle" font-family="Arial" font-size="17" font-weight="bold" fill="#142623">'+(i+1)+'</text>'
  }})
  circle(path.at(-1),14,'none',lime,4)
  if($('object').checked)copies().forEach((p,i)=>{
@@ -179,7 +179,7 @@ $('demo').onclick=()=>{preset(0);a=[105,112];b=[240,480];$('aim').checked=$('fin
 function preset(i){$('full').checked=false;if(!['cue','object','both'].includes($('dest').value))$('dest').value='cue';lock=-1;chosen=i;[a,b]=presets[i];buttons.forEach((e,j)=>e.classList.toggle('active',i===j));draw()}
 buttons.forEach((e,i)=>e.onclick=()=>preset(i));$('reset').onclick=()=>{obj=[322,114];preset(chosen)}
 document.querySelectorAll('input').forEach(e=>e.onchange=draw)
-function pos(e){let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());return [p.x,720-p.y]}
+function pos(e){let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());return [p.x,960-p.y]}
 function move(e){
  let [x,y]=pos(e),clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
  if(drag==='cue')a=[clamp(x,2,478),clamp(y,2,238)]
