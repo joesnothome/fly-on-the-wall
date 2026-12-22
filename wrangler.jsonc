@@ -1,5 +1,5 @@
 {
-  "name": "fly-on-the-wall",
+  "name": "pocket-science",
   "compatibility_date": "2026-01-01",
   "workers_dev": true,
   "assets": { "directory": "./public" }
