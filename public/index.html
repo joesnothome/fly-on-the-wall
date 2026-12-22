@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pocket Science</title><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#101616">
+<title>Pocket Science</title><meta name="apple-mobile-web-app-title" content="Pocket Science"><meta name="application-name" content="Pocket Science"><link rel="manifest" href="/manifest.webmanifest?v=pocket-science-1"><meta name="theme-color" content="#101616">
 <style>
 *{box-sizing:border-box}body{margin:0;display:flex;flex-direction:column;height:100dvh;background:#101616;color:#e8f3ee;font:15px system-ui;color-scheme:dark}
 header{display:flex;align-items:center;gap:8px;background:#1c302c;padding:6px 10px}b{font-size:11px;color:#deff7e;letter-spacing:1px}
@@ -52,7 +52,7 @@ const key=dev?'dev':'version'
 version.value=options.includes(params.get(key))?params.get(key):options[0]
 function show(){
  const id=version.value
- document.title='Pocket Science · '+title(id)
+ document.title=dev?'Pocket Science · '+title(id):'Pocket Science'
  q('iframe').src='/'+id+'/'
 }
 version.onchange=()=>{history.replaceState(null,'','/?'+key+'='+version.value);show()}
