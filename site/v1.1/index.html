@@ -1,0 +1,400 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fly on the Wall</title><meta name="theme-color" content="#101616"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/manifest.webmanifest">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101616;color:#f6f6ed;font:16px system-ui,sans-serif}main{max-width:1320px;margin:auto;padding:0 4vw}header,section,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding:22px 0;border-bottom:1px solid #35413e}strong{font-size:24px;letter-spacing:-1px}strong i{color:#eaff87}button{background:#25302e;border:1px solid #40504b;border-radius:9px;color:inherit;padding:11px 14px;font:600 14px system-ui;cursor:pointer}button:hover{border-color:#eaff87}button.active,#play{background:#deff7e;color:#13211c}section{align-items:flex-start;gap:4%;padding:28px 0}article{flex:1;min-width:0}aside{width:300px}svg{display:block;width:100%;touch-action:none;user-select:none;cursor:crosshair}h1{font-size:29px;letter-spacing:-1px;margin:0}p{color:#bac8c3;line-height:1.5;margin:10px 0 18px}nav button{flex:1;padding:11px 4px}hr{border:none;border-top:1px solid #37423e;margin:20px 0}small{color:#a7b8b2;font-size:14px}label{display:block;margin:12px 0}input{accent-color:#deff7e;width:17px;height:17px;vertical-align:middle;margin:0 8px 0 0}.legend{display:flex;justify-content:center;gap:20px;font-size:14px;color:#cfdbd6}.legend b:before{content:'';display:inline-block;width:26px;border-top:3px solid #deff7e;margin:0 8px 4px 0}.legend b+b:before{border-top:3px dashed #ffb467}#stats{font-size:23px;font-weight:600;margin-bottom:8px}#route{color:#cfdbd6;line-height:1.8}#play{flex:1}.row{margin-top:16px}@media(max-width:790px){section{display:block;padding-top:8px}aside{width:auto;margin:18px 0}header{padding:12px 0}h1{font-size:23px}strong{font-size:21px}p{margin:5px 0 12px}hr{margin:14px 0}}
+#info{line-height:1.55;color:#87e2ff;font-size:14px}#wide{max-height:230px;margin-top:12px;cursor:default;touch-action:auto}.legend{flex-wrap:wrap;gap:12px}.legend span{color:#87e2ff}#object{accent-color:#ff778e}#guide{accent-color:#87e2ff}article{position:sticky;top:0;background:#101616;z-index:1;padding-bottom:10px}@media(max-width:790px){article{position:static}}
+@media(max-width:460px){strong{font-size:18px}header button{padding:9px 8px;font-size:13px}}select{background:#203330;color:white;font:inherit;padding:6px;border:1px solid #45615b;border-radius:6px;max-width:100%}#demo{margin-top:10px}#info{white-space:pre-line}@media(max-width:380px){nav{gap:4px}nav button{font-size:13px;padding-inline:2px}}
+#moves{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#moves button{padding:8px 2px;font-size:clamp(12px,2.9vw,14px);min-height:44px}
+#moves button[aria-pressed=true]{background:#deff7e;color:#13211c}
+#nextPocket{color:#ffbd77;border-color:#b78048}#moves button:disabled{opacity:.45;cursor:default}
+.moveHead{display:flex;align-items:center;justify-content:space-between;margin:14px 0 6px;border-top:1px solid #35413e;font-size:14px}
+.moveHead label{display:flex;align-items:center;cursor:pointer}
+#moveHint{display:block;margin:8px 0;color:#bac8c3}
+@media(min-width:791px){#board{max-height:calc(100svh - 194px)}}
+#dragAim{border-color:#b78048}
+@media(max-width:520px){#moves{grid-template-columns:repeat(6,1fr)}#moves button{grid-column:span 2}#moves #dragAim,#moves #nextPocket{grid-column:span 3}header small{display:block;margin-left:23px}}
+</style>
+<main><header><strong><i>↗</i> Fly on the Wall <small style="font-size:12px;letter-spacing:0;white-space:nowrap">v1.1 Drag Aim</small></strong><button id="save">↓ Save diagram</button></header>
+<section><article><svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="-38 -38 1036 1036" aria-label="Pool table and mirrors"></svg><div class="legend"><b>Ball path</b><b>Aim line</b><span id="bankKey">◆ Pocket bank</span><span id="objectKey" style="color:#ff99cb" hidden>◆ Object pocket</span></div><svg id="wide" style="display:none" aria-label="Zoomed out intersection"></svg>
+<div class="moveHead"><b>Move</b><label><input id="pin" type="checkbox">Lock target pocket</label></div>
+<div id="moves" role="group" aria-label="Move">
+<button data-mode="free" aria-pressed="true">Free move</button>
+<button data-mode="cue" aria-pressed="false">Cue ball</button>
+<button data-mode="object" aria-pressed="false">Object ball</button>
+<button id="dragAim" data-mode="aim" aria-pressed="false">Drag aim</button>
+<button id="nextPocket">Next pocket</button>
+</div>
+<div id="targetName" style="margin-top:10px;color:#ffbd77;font-size:14px" aria-live="polite"></div>
+<small id="moveHint" aria-live="polite"></small></article>
+<aside><h1>Mirror table lab</h1><p>Drag the white ball on the green table. Choose Drag aim to move the orange line between pockets, or use Next pocket to cycle clockwise.</p>
+<nav><button>1 rail</button><button>2 rails</button><button>3 rails</button><button>4 rails</button></nav>
+<small>Rail buttons keep your angle. Reset shot loads the selected example.</small>
+<label><input type="checkbox" id="full">Show full grid</label>
+<small id="count" aria-live="polite"></small>
+<div class="row"><button id="play">▶ Play shot</button><button id="reset">↺ Reset shot</button></div><button id="corner" style="margin-top:10px;width:100%">4 rails to top right</button><hr>
+<label><input id="object" type="checkbox">Show object ball</label><small>Adds the pink ball to the target cycle after the six pockets.</small>
+<label><input id="guide" type="checkbox" checked>Pocket bank guide</label>
+<div id="panel"><small>Guides follow the same rails in order. A bank through a pocket opening is theoretical.</small>
+<label>Bank from <select id="dest"><option value="cue">Nearest to cue ball</option><option value="object">Nearest to object pocket</option><option value="both">Both</option></select></label>
+<label><input type="checkbox" id="finish" checked>Show bank rebounds</label>
+<div id="info"></div><button id="demo">Middle pocket example</button></div><hr>
+<div id="stats"></div><div id="route"></div><hr>
+<label><input type="checkbox" id="aim" checked>Show straight aim line</label>
+<label><input type="checkbox" id="numbers" checked>Number rail contacts</label>
+<label><input type="checkbox" id="diamonds" checked>Show diamonds</label>
+<hr><small>Pink balls are target markers only. Ideal 2:1 tables. Equal angles at each cushion, with point pockets and no spin, friction or ball radius. Angles are measured from the cushion. Diamond counts start at the left or bottom.</small></aside></section></main>
+<script>
+const $=id=>document.getElementById(id),board=$('board'), buttons=[...document.querySelectorAll('nav button')]
+const presets=[[[73,162],[480,480]],[[190,60],[960,480]],[[190,60],[720,720]],[[255,85],[960,960]]]
+let shownTiles,dragId=0,a,b,chosen=2,drag,frame,shot
+const fold=(x,w)=>w-Math.abs(Math.abs(x)%(2*w)-w),real=([x,y])=>[fold(x,480),fold(y,240)]
+// Crossings of the unfolded ray, including leftward and downward shots.
+function crossings(a,b){
+ const hits=[]
+ for(const [i,w] of [[0,480],[1,240]]){
+ const d=b[i]-a[i]
+ if(!d)continue
+ const step=Math.sign(d)
+ for(let j=0;j<6;j++){
+ const k=(step>0?j+1:-j)*w
+ const t=(k-a[i])/d
+ if(t>0)hits.push({i,k,t,step})
+ }
+ }
+ // At a corner the ray enters one diagonal mirror.
+ const ordered=[]
+ for(const h of hits.sort((u,v)=>u.t-v.t)){
+ const last=ordered.at(-1)
+ if(last&&last.i!==h.i&&Math.abs(last.t-h.t)<1e-12*h.t)last.other=h
+ else ordered.push(h)
+ }
+ return ordered
+}
+function trace(a,b,guide=false){
+ const dx=b[0]-a[0],dy=b[1]-a[1]
+ const hits=crossings(a,b).filter(h=>h.t<1-1e-12)
+ let path=[a],contacts=[],end=b,blocked=false
+ for(let h of hits){
+ let u=[a[0]+dx*h.t,a[1]+dy*h.t];u[h.i]=h.k;if(h.other)u[h.other.i]=h.other.k
+ let p=real(u);path.push(p)
+ if(!(guide&&Math.abs(p[0]-240)<1e-8)&&Math.abs(p[0]-Math.round(p[0]/240)*240)<1e-8&&(p[1]<1e-8||240-p[1]<1e-8)){blocked=true;end=u;break}
+ contacts.push({u,p,rail:h.i?(p[1]>120?'Top':'Bottom'):(p[0]>240?'Right':'Left'),diamond:p[1-h.i]/60,angle:Math.atan2(Math.abs(h.i?dy:dx),Math.abs(h.i?dx:dy))*180/Math.PI})
+ }
+ if(!blocked)path.push(real(b))
+ return {path,contacts,blocked,end}
+}
+const pt=([x,y])=>[x,960-y],lime='#deff7e',orange='#ffb467'
+let obj=[322,114],lock=-1
+const grid=[[0,0]]
+for(let x=-5;x<=5;x++)for(let y=-5;y<=5;y++)if(x||y)grid.push([x,y])
+const tileId=(x,y)=>grid.findIndex(([u,v])=>x===u&&y===v)
+const mirror=([x,y],[u,v])=>[480*x+(x%2?480-u:u),240*y+(y%2?240-v:v)]
+const copies=()=>grid.map(cell=>mirror(cell,obj))
+const sub=(p,q)=>[p[0]-q[0],p[1]-q[1]],cross=(u,v)=>u[0]*v[1]-u[1]*v[0]
+const pockets=[[0,0],[240,0],[480,0],[0,240],[240,240],[480,240]]
+const names=['Bottom left','Bottom middle','Bottom right','Top left','Top middle','Top right']
+const nearest=p=>pockets.map((q,i)=>[Math.hypot(...sub(q,p)),i]).sort((a,b)=>a[0]-b[0])[0][1]
+function reference(origin,b,shot){
+ if(!shot.contacts.length||shot.blocked)return
+ const options=[]
+ for(let i=0;i<pockets.length;i++){
+ const p=pockets[i]
+ if(p[1]===240&&b[1]>=240||p[1]===0&&b[1]<=0||p[0]===0&&b[0]<=0||p[0]===480&&b[0]>=480)continue
+ if(Math.hypot(...sub(p,shot.path.at(-1)))<1e-7)continue
+ const g=trace(p,b,true)
+ if(g.blocked||g.contacts.length!==shot.contacts.length)continue
+ if(!g.contacts.every((c,j)=>c.rail===shot.contacts[j].rail))continue
+ const opening=g.contacts.some(c=>Math.abs(c.p[0]-240)<1e-8)
+ options.push({i,g,opening,d:Math.hypot(...sub(origin,p))})
+ }
+ return options.sort((x,y)=>x.d-y.d||Number(x.opening)-Number(y.opening))[0]
+}
+function currentTarget(){
+ if(lock>=0)return 6
+ const end=real(b),i=nearest(end)
+ return Math.hypot(...sub(end,pockets[i]))<1e-7?i:-1
+}
+function bankFor(id){
+ const n=chosen+1,dir=sub(b,a)
+ let best=null
+ // Each reflected cell is one rail farther for each horizontal or vertical step.
+ grid.forEach((cell,index)=>{
+ if(Math.abs(cell[0])+Math.abs(cell[1])!==n)return
+ const target=mirror(cell,id===6?obj:pockets[id])
+ const route=trace(a,target)
+ if(route.blocked||route.contacts.length!==n)return
+ const delta=sub(target,a)
+ const angle=Math.atan2(Math.abs(cross(dir,delta)),dir[0]*delta[0]+dir[1]*delta[1])
+ let shared=0
+ while(shared<n&&route.contacts[shared].rail===shot.contacts[shared]?.rail)shared++
+ const score=shared*4-angle
+ if(!best||score>best.score)best={target,index,score}
+ })
+ return best
+}
+function nextPocket(){
+ if($('pin').checked)return
+ const order=[3,4,5,2,1,0]
+ if($('object').checked)order.push(6)
+ const start=order.indexOf(currentTarget())
+ for(let k=1;k<=order.length;k++){
+ const id=order[(start+k)%order.length]
+ const best=bankFor(id)
+ if(!best)continue
+ b=best.target
+ lock=id===6?best.index:-1
+ savedAim=null
+ draw()
+ return
+ }
+ $('targetName').textContent='No clear bank. Move the cue ball slightly.'
+}
+$('nextPocket').onclick=nextPocket
+function draw(){
+ if(!$('object').checked)lock=-1
+ if(lock>=0)b=copies()[lock]
+ cancelAnimationFrame(frame)
+ shot=trace(a,b)
+ const id=currentTarget()
+ $('targetName').textContent='Target · '+(id===6?'Object ball':names[id]||'Rail point')
+ let {path,contacts,blocked,end}=shot
+ const enabled=$('guide').checked,blue='#83dfff'
+ const mode=$('dest').value,pink='#ff99cb',refs=[]
+ function addGuide(point,title,color){
+ const bank=reference(point,b,shot)
+ if(!bank)return
+ const i=bank.i,shared=refs.find(r=>r.i===i)
+ if(shared){shared.title='Both';return}
+ refs.push({i,title,color,bank})
+ }
+ if(enabled&&!blocked){
+ if(mode!=='object')addGuide(a,'Cue',blue)
+ if(mode!=='cue')addGuide(path.at(-1),'Object pocket',pink)
+ }
+ $('bankKey').hidden=!refs.some(r=>r.color===blue)
+ $('bankKey').textContent=mode==='both'&&refs.length===1?'◆ Both':'◆ Cue bank'
+ $('objectKey').hidden=!refs.some(r=>r.color===pink)
+ const accent=refs[0]?.color||blue
+ // Each crossing moves into the next reflected table, indexed bottom-up.
+ const tiles=new Set([0])
+ let col=0,row=0
+ for(const hit of crossings(a,b)){
+ if(hit.t>=1-1e-12)break
+ for(const c of hit.other?[hit,hit.other]:[hit]){
+ if(c.i===0)col+=c.step
+ else row+=c.step
+ }
+ tiles.add(tileId(col,row))
+ }
+ if($('full').checked)for(let x=0;x<2;x++)for(let y=0;y<4;y++)tiles.add(tileId(x,y))
+ const cells=[...tiles].map(i=>grid[i])
+ const left=480*Math.min(...cells.map(c=>c[0])),right=480*(1+Math.max(...cells.map(c=>c[0])))
+ const low=240*Math.min(...cells.map(c=>c[1])),high=240*(1+Math.max(...cells.map(c=>c[1])))
+ const count=tiles.size-1
+ const summary='1 active table · '+count+' mirrored table'+(count===1?'':'s')
+ if($('count').textContent!==summary)$('count').textContent=summary
+ board.setAttribute('aria-label',summary)
+ // Keep pointer coordinates stable until the drag ends.
+ if(!board.hasPointerCapture?.(dragId)){
+ board.setAttribute('viewBox',[left-38,960-high-38,right-left+76,high-low+76].join(' '))
+ }
+ let s='<rect x="'+(left-38)+'" y="'+(960-high-38)+'" width="'+(right-left+76)+'" height="'+(high-low+76)+'" rx="24" fill="#101616"/>'
+ const circle=(p,r,c,stroke='none',w=3)=>s+='<circle cx="'+p[0]+'" cy="'+(960-p[1])+'" r="'+r+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+w+'"/>'
+ const line=(ps,c,w,d='')=>s+='<polyline points="'+ps.map(pt).join(' ')+'" fill="none" stroke="'+c+'" stroke-linejoin="round" stroke-width="'+w+'" stroke-dasharray="'+(d||'none')+'"/>'
+ for(const [x,y] of cells){
+ let live=!x&&!y
+ s+='<rect x="'+480*x+'" y="'+240*(3-y)+'" width="480" height="240" fill="'+(live?'#096752':(x+y)%2?'#223b37':'#1c3431')+'" stroke="#708e83" stroke-width="3"/>'
+ }
+ const visible=([x,y])=>cells.some(([u,v])=>Math.abs(x-480*u-240)<=240&&Math.abs(y-240*v-120)<=120)
+ if($('diamonds').checked)for(let x=left;x<=right;x+=60)for(let y=low;y<=high;y+=60)if(visible([x,y])&&(!(x%480)||!(y%240)))circle([x,y],3,'#9bb7ad')
+ for(let x=left;x<=right;x+=240)for(let y=low;y<=high;y+=240)if(visible([x,y]))circle([x,y],11,'#091211','#78948a',2)
+ $('panel').hidden=!enabled
+ let finishPoint=null
+ if(enabled){
+ if(blocked)$('info').textContent='The yellow shot reaches an earlier pocket. Move the cue or aim point.'
+ else{
+ const messages=[]
+ if(!refs.length)messages.push(contacts.length?'No starting pocket follows this rail sequence.':'Choose a bank shot to see a guide.')
+ for(const {i,title,color,bank} of refs){
+ const prefix=title+' · '+names[i]
+ const {g,opening}=bank
+ const target=nearest(g.path.at(-1)),label=Math.hypot(...sub(g.path.at(-1),pockets[target]))<1e-7?names[target].toLowerCase():'target'
+ const show=$('finish').checked
+ circle(g.path[0],17,'none',color,4);circle(g.path[0],8,color)
+ const first=g.path[1]
+ if(g.contacts.length)line([first,b],color,4,'10 8')
+ line(show?g.path:g.path.slice(0,2),color,5)
+ if(show)finishPoint=g.path.at(-1)
+ for(const {p:[x,y]} of g.contacts.slice(0,show?g.contacts.length:1))
+ line([[x-8,y],[x,y+8],[x+8,y],[x,y-8],[x-8,y]],color,4)
+ for(let j=1;j<(show?g.path.length:2);j++){
+ const [x,y]=g.path[j-1],[u,v]=g.path[j]
+ if(Math.hypot(u-x,v-y)>58)s+='<path transform="translate('+((x+u)/2)+' '+(960-(y+v)/2)+') rotate('+Math.atan2(y-v,u-x)*180/Math.PI+')" d="M-8 -8L11 0L-8 8Z" fill="'+color+'"/>'
+ }
+ messages.push(prefix+' → '+label+'\n'+g.contacts.map(c=>c.rail+' '+c.diamond.toFixed(2)).join(' → ')+(opening?'\nThrough center pocket · theoretical only':''))
+ }
+ $('info').textContent=messages.join('\n\n')
+ }
+ }
+ const marker=preview?.best?.target||preview?.point||b
+ if($('aim').checked||preview)line([a,marker],orange,5,'14 10')
+ line(path,lime,6)
+ for(let i=1;i<path.length;i++){
+ let [x,y]=path[i-1],[u,v]=path[i],l=Math.hypot(u-x,v-y)
+ if(l>58)s+='<path transform="translate('+((x+u)/2)+' '+(960-(y+v)/2)+') rotate('+Math.atan2(y-v,u-x)*180/Math.PI+')" d="M-9 -9L12 0L-9 9Z" fill="'+lime+'"/>'
+ }
+ contacts.forEach(({p,u},i)=>{
+ for(let q of [p,...(i&&$('aim').checked?[u]:[])]){
+ circle(q,$('numbers').checked?14:6,q===p?lime:orange)
+ if($('numbers').checked)s+='<text x="'+q[0]+'" y="'+(966-q[1])+'" text-anchor="middle" font-family="Arial" font-size="17" font-weight="bold" fill="#142623">'+(i+1)+'</text>'
+ }})
+ circle(path.at(-1),14,'none',lime,4)
+ if($('object').checked)copies().forEach((p,i)=>{
+ if(!tiles.has(i))return
+ circle(p,15,i?'#9a4059':'#ff6889','#ff9cad',3);circle([p[0]-4,p[1]+5],3,'#ffe2ec')
+ })
+ 
+ circle(marker,20,'none',orange,5);circle(marker,6,orange)
+ if(preview?.best)circle(marker,26,'none','#fff',2)
+ if(finishPoint){circle(finishPoint,19,'none',accent,4);circle(finishPoint,6,accent)}
+ if(!preview&&refs.length)circle(b,27,'none',accent,3)
+ s+='<g id="cue">';circle(a,16,'#fffdf4','#112a23',3);circle([a[0]-4,a[1]+5],4,'white');s+='</g>'
+ board.innerHTML=s
+ shownTiles=tiles
+ $('stats').textContent=contacts.length+' rail'+(contacts.length===1?'':'s')+' · '+(Math.hypot(end[0]-a[0],end[1]-a[1])/60).toFixed(1)+' diamonds'
+ $('route').innerHTML=contacts.map((c,i)=>(i+1)+'. '+c.rail+' · '+c.diamond.toFixed(2)+' diamonds · '+c.angle.toFixed(1)+'°').join('<br>')+(blocked?'<p>Earlier pocket on this line. The ball stops there.</p>':'')
+}
+$('dest').onchange=draw
+$('demo').onclick=()=>{preset(0);a=[105,112];b=[240,480];$('aim').checked=$('finish').checked=true;draw()}
+$('corner').onclick=()=>{preset(3);a=[322,25];b=[1440,720];$('aim').checked=true;draw()}
+let savedAim=null
+function preset(i){savedAim=null;$('full').checked=false;if(!['cue','object','both'].includes($('dest').value))$('dest').value='cue';lock=-1;chosen=i;[a,b]=presets[i];buttons.forEach((e,j)=>e.classList.toggle('active',i===j));draw()}
+function changeRails(i){
+ const target=savedAim?.target||b
+ const hits=crossings(a,target)
+ if(!hits.length)return
+ if(!savedAim)savedAim={target:[...b],lock,count:hits.filter(h=>h.t<1-1e-12).length}
+ chosen=i
+ if(savedAim.count===i+1){
+ b=[...savedAim.target];lock=savedAim.lock
+ }else{
+ // Follow the original ray to the boundary after the requested rebounds.
+ const hit=hits[i+1]
+ b=a.map((v,j)=>v+(target[j]-v)*hit.t)
+ b[hit.i]=hit.k
+ b=b.map(v=>Math.abs(v-Math.round(v/240)*240)<1e-8?Math.round(v/240)*240:v)
+ lock=-1
+ }
+ buttons.forEach((e,j)=>e.classList.toggle('active',j===i))
+ draw()
+}
+buttons.forEach((e,i)=>e.onclick=()=>changeRails(i));$('reset').onclick=()=>{obj=[322,114];preset(chosen)}
+document.querySelectorAll('input').forEach(e=>e.onchange=draw)
+let moveMode='free'
+const modeButtons=[...document.querySelectorAll('#moves button[data-mode]')]
+function setMode(mode){
+ moveMode=mode
+ const pinned=$('pin').checked
+ $('dragAim').disabled=$('nextPocket').disabled=pinned
+ for(const btn of modeButtons)btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode))
+ $('moveHint').textContent=({aim:'Drag the orange ring or tap a pocket. Green table keeps the rail count. Mirrored pockets set the exact aim.',cue:'Drag only the white ball.',object:'Drag only the pink ball.',free:pinned?'Drag a ball. The orange target stays fixed.':'Drag either visible ball to reposition it.'})[mode]
+}
+for(const btn of modeButtons)btn.onclick=()=>{
+ if(btn.dataset.mode==='object')$('object').checked=true
+ setMode(btn.dataset.mode)
+ draw()
+}
+$('object').onchange=()=>{
+ if(!$('object').checked){
+ if(moveMode==='object')setMode('free')
+ if(savedAim?.lock>=0)savedAim=null
+ if(lock>=0){lock=-1;nextPocket();return}
+ }
+ draw()
+}
+$('pin').onchange=()=>{
+ if($('pin').checked){
+ lock=-1
+ if(savedAim)savedAim.lock=-1
+ }
+ setMode(moveMode==='aim'?'free':moveMode)
+ draw()
+}
+setMode('free')
+function pos(e){let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());return [p.x,960-p.y]}
+let preview=null
+function aimAt(e){
+ if($('pin').checked)return
+ const point=pos(e)
+ let best=null
+ for(const index of shownTiles){
+ const targets=$('object').checked?[...pockets,obj]:pockets
+ targets.forEach((dest,id)=>{
+ const target=mirror(grid[index],dest)
+ const dist=Math.hypot(...sub(target,point))
+ if(dist>40||best&&best.dist<=dist)return
+ best={target,index,id,dist}
+ })
+ }
+ preview={point,best}
+ draw()
+}
+function finishAim(){
+ const best=preview?.best
+ preview=null
+ if(!best||$('pin').checked){draw();return}
+ const {target,index,id}=best
+ const route=trace(a,target)
+ const n=route.contacts.length
+ if(n>0&&n<=4&&!route.blocked){
+ b=target;lock=id===6?index:-1;chosen=n-1
+ }else if(!n&&!route.blocked){
+ const bank=bankFor(id)
+ if(!bank){draw();$('targetName').textContent='No clear bank to this pocket.';return}
+ b=bank.target;lock=id===6?bank.index:-1
+ }else{
+ draw();$('targetName').textContent='Choose a clear path with 1–4 rails.';return
+ }
+ savedAim=null
+ buttons.forEach((btn,j)=>btn.classList.toggle('active',j===chosen))
+ draw()
+}
+function move(e){
+ if(drag==='aim'){aimAt(e);return}
+ if(drag!=='object'||lock>=0)savedAim=null
+ let [x,y]=pos(e),clamp=(x,l,h)=>Math.max(l,Math.min(h,x))
+ if(drag==='cue')a=[clamp(x,2,478),clamp(y,2,238)]
+ else if(drag==='object')obj=[clamp(x,16,464),clamp(y,16,224)]
+ draw()
+}
+board.onpointerdown=e=>{
+ if(drag||e.isPrimary===false||e.button>0)return
+ const [x,y]=pos(e),dc=Math.hypot(x-a[0],y-a[1])
+ const distance=$('object').checked?Math.hypot(x-obj[0],y-obj[1]):Infinity
+ let next=moveMode
+ if(next==='free'&&!$('pin').checked&&Math.hypot(x-b[0],y-b[1])<30&&dc>32&&distance>27)next='aim'
+ if(next==='aim'&&$('pin').checked)return
+ if(next==='free')next=distance<27&&distance<=dc?'object':dc<32?'cue':null
+ if(next==='cue'&&dc>=32||next==='object'&&distance>=27)return
+ if(!next)return
+ drag=next;dragId=e.pointerId;board.setPointerCapture(dragId);move(e)
+}
+board.onpointerup=e=>{
+ if(drag==='aim'&&dragId===e.pointerId){aimAt(e);drag=null;finishAim()}
+}
+board.onlostpointercapture=()=>{preview=null;drag=null;draw()}
+board.onpointermove=e=>{if(drag&&dragId===e.pointerId&&board.hasPointerCapture(e.pointerId))move(e)}
+$('play').onclick=()=>{
+ draw();let ps=shot.path,start=performance.now()
+ function tick(t){let d=(t-start)*.32
+ for(let i=1;i<ps.length;i++){let [x,y]=ps[i-1],[u,v]=ps[i],l=Math.hypot(u-x,v-y)
+ if(d<l){$('cue').setAttribute('transform','translate('+(x+(u-x)*d/l-a[0])+' '+(a[1]-y-(v-y)*d/l)+')');frame=requestAnimationFrame(tick);return}d-=l}draw()}
+ frame=requestAnimationFrame(tick)
+}
+$('save').onclick=()=>{draw();let link=document.createElement('a');let out=board.cloneNode(true)
+
+ out.setAttribute('style','background:#101616')
+ link.href=URL.createObjectURL(new Blob([out.outerHTML],{type:'image/svg+xml'}));link.download='FlyOnTheWall.svg';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)}
+preset(2)
+</script></html>
+

@@ -1,0 +1,61 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fly on the Wall</title><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#101616">
+<style>
+*{box-sizing:border-box}body{margin:0;display:flex;flex-direction:column;height:100dvh;background:#101616;color:#e8f3ee;font:15px system-ui;color-scheme:dark}
+header{display:flex;align-items:center;gap:8px;background:#1c302c;padding:6px 10px}b{font-size:11px;color:#deff7e;letter-spacing:1px}
+select,button,a{border:1px solid #4a625b;border-radius:9px;background:#13221f;color:inherit;padding:8px;font:600 14px system-ui;cursor:pointer;text-decoration:none}
+select{min-width:0;flex:1;max-width:330px}iframe{width:100%;flex:1;min-height:0;border:0}dialog{background:#152421;color:inherit;border:1px solid #405c55;border-radius:16px;width:min(400px,94vw)}dialog::backdrop{background:#000a}
+h2{margin:0 0 12px}label{display:block;padding:8px 0}input{accent-color:#deff7e}p{line-height:1.5;color:#c8d9d2}a{display:inline-block;margin-top:12px}#copy{background:#deff7e;color:#101616}textarea{width:100%;padding:10px} [hidden]{display:none}
+</style>
+<header hidden><b id="label">BUILD</b><select id="version" aria-label="Version"></select><button id="manage" hidden>Public list</button><a href="/" id="exit" hidden>Exit</a></header>
+<iframe title="Fly on the Wall" allowfullscreen></iframe>
+<dialog><form method="dialog"><button style="float:right">Close</button></form><h2>Public versions</h2>
+<p>Check the builds to list on the shared site. Pick the one visitors see first.</p><div id="list"></div>
+<label>Open by default <select id="home"></select></label>
+<p>Copy this list, replace the contents of <strong>release.json</strong> on GitHub and commit to main. Cloudflare will update the shared site. Requires write access.</p>
+<textarea readonly aria-label="Public version list"></textarea>
+<button id="copy">Copy list</button> <a href="https://github.com/joesnothome/fly-on-the-wall/edit/main/site/release.json" target="_blank" rel="noopener">Edit on GitHub ↗</a>
+<p>Preview builds are accessible by link. Removing one from this menu only unlists it.</p></dialog>
+<script type="module">
+const q=s=>document.querySelector(s), params=new URLSearchParams(location.search),dev=params.has('dev'),version=q('#version'),home=q('#home')
+const read=async name=>(await fetch('/'+name+'.json',{cache:'no-store'})).json()
+try{
+const builds=await read('builds'),ids=Object.keys(builds),title=id=>id+' · '+builds[id]
+let live
+try{live=[...new Set((await read('release')).filter(id=>ids.includes(id)))]}catch{}
+if(!live?.length){live=['v1.2'];q('#label').textContent='Fallback'}
+const options=dev?ids:live
+for(const id of options)version.add(new Option(title(id),id))
+q('header').hidden=!dev&&options.length===1
+if(dev){
+ q('#label').textContent='DEV'
+ q('#manage').hidden=q('#exit').hidden=false
+ q('#manage').onclick=()=>q('dialog').showModal()
+ function update(){
+ const checked=ids.filter(id=>document.getElementById(id).checked)
+ const selected=home.value||live[0]
+ home.replaceChildren(...checked.map(id=>new Option(title(id),id)))
+ if(checked.includes(selected))home.value=selected
+ q('textarea').value=checked.length?JSON.stringify([home.value,...checked.filter(id=>id!==home.value)]):'Select at least one build.'
+ q('#copy').disabled=!checked.length
+ q('#copy').textContent='Copy list'
+ }
+ for(const id of ids){
+ const l=document.createElement('label'),input=document.createElement('input')
+ input.type='checkbox';input.checked=live.includes(id);input.id=id;input.onchange=update
+ l.append(input,' '+title(id)+(id===live[0]?' • current default':''));q('#list').append(l)
+ }
+ home.onchange=update;update()
+ q('#copy').onclick=async()=>{q('textarea').select();try{await navigator.clipboard.writeText(q('textarea').value);q('#copy').textContent='Copied'}catch{q('#copy').textContent='Copy selected text'}}
+}
+const key=dev?'dev':'version'
+version.value=options.includes(params.get(key))?params.get(key):options[0]
+function show(){
+ const id=version.value
+ document.title='Fly on the Wall · '+title(id)
+ q('iframe').src='/'+id+'/'
+}
+version.onchange=()=>{history.replaceState(null,'','/?'+key+'='+version.value);show()}
+show()
+}catch{q('iframe').src='/v1.2/'}
+</script></html>
