@@ -4,7 +4,7 @@
 #info{line-height:1.55;color:#87e2ff;font-size:14px}#wide{max-height:230px;margin-top:12px;cursor:default;touch-action:auto}.legend{flex-wrap:wrap;gap:12px}.legend span{color:#87e2ff}#object{accent-color:#ff778e}#guide{accent-color:#87e2ff}article{position:sticky;top:0;background:#101616;z-index:1;padding-bottom:10px}@media(max-width:790px){article{position:static}}
 @media(max-width:460px){strong{font-size:18px}header button{padding:9px 8px;font-size:13px}}select{background:#203330;color:white;font:inherit;padding:6px;border:1px solid #45615b;border-radius:6px;max-width:100%}#demo{margin-top:10px}#info{white-space:pre-line}</style>
 <main><header><strong><i>↗</i> Fly on the Wall</strong><button id="save">↓ Save diagram</button></header>
-<section><article><svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="-38 -38 1036 796" aria-label="Pool table and mirrors"></svg><div class="legend"><b>Ball path</b><b>Aim line</b><span id="bankKey">◆ Pocket bank</span><span id="objectKey" style="color:#ff99cb" hidden>◆ Object bank</span></div><svg id="wide" style="display:none" aria-label="Zoomed out intersection"></svg></article>
+<section><article><svg id="board" xmlns="http://www.w3.org/2000/svg" viewBox="-38 -38 1036 796" aria-label="Pool table and mirrors"></svg><div class="legend"><b>Ball path</b><b>Aim line</b><span id="bankKey">◆ Pocket bank</span><span id="objectKey" style="color:#ff99cb" hidden>◆ Object pocket</span></div><svg id="wide" style="display:none" aria-label="Zoomed out intersection"></svg></article>
 <aside><h1>Mirror table lab</h1><p>Drag the white ball on the green table. Tap a mirrored pocket or drag the orange target to aim.</p>
 <nav><button>1 rail</button><button>2 rails</button><button>3 rails</button></nav>
 <label><input type="checkbox" id="full">Show full grid</label>
@@ -12,8 +12,8 @@
 <div class="row"><button id="play">▶ Play shot</button><button id="reset">↺ Reset</button></div><hr>
 <label><input id="object" type="checkbox" checked>Object ball</label><small>Drag the pink ball. Tap any pink copy to aim at its center. Tap elsewhere to release.</small>
 <label><input id="guide" type="checkbox" checked>Pocket bank guide</label>
-<div id="panel"><small>Each guide aims at the orange marker. A dashed line alone means the closest pocket has no clear bank.</small>
-<label>Bank from <select id="dest"><option value="cue">Nearest cue ball</option><option value="object">Nearest object ball</option><option value="both">Both balls</option><option value="auto">Auto · valid bank</option></select></label>
+<div id="panel"><small>Guides follow the same rails in order. A bank through a pocket opening is theoretical.</small>
+<label>Bank from <select id="dest"><option value="cue">Nearest to cue ball</option><option value="object">Nearest to object pocket</option><option value="both">Both</option></select></label>
 <label><input type="checkbox" id="finish" checked>Show bank rebounds</label>
 <div id="info"></div><button id="demo">Middle pocket example</button></div><hr>
 <div id="stats"></div><div id="route"></div><hr>
@@ -24,10 +24,10 @@
 <hr><small>Pink balls are target markers only. Ideal 2:1 tables. Equal angles at each cushion, with point pockets and no spin, friction or ball radius. Angles are measured from the cushion. Diamond counts start at the left or bottom.</small></aside></section></main>
 <script>
 const $=id=>document.getElementById(id),board=$('board'), buttons=[...document.querySelectorAll('nav button')]
-const presets=[[[105,112],[240,480]],[[190,60],[960,480]],[[190,60],[720,720]]]
+const presets=[[[73,162],[480,480]],[[190,60],[960,480]],[[190,60],[720,720]]]
 let shownTiles,dragId=0,a,b,chosen=2,drag,frame,shot
 const fold=(x,w)=>w-Math.abs(x%(2*w)-w),real=([x,y])=>[fold(x,480),fold(y,240)]
-function trace(a,b){
+function trace(a,b,guide=false){
  const dx=b[0]-a[0],dy=b[1]-a[1],hits=[]
  for(const [i,w,max,d] of [[0,480,960,dx],[1,240,720,dy]]){
  for(let k=w;k<max;k+=w)if(b[i]>k)hits.push({t:(k-a[i])/d,i,k})
@@ -37,7 +37,7 @@ function trace(a,b){
  for(let h of hits){
  let u=[a[0]+dx*h.t,a[1]+dy*h.t];u[h.i]=h.k
  let p=real(u);path.push(p)
- if(Math.abs(p[0]-Math.round(p[0]/240)*240)<1e-8&&(p[1]<1e-8||240-p[1]<1e-8)){blocked=true;end=u;break}
+ if(!(guide&&Math.abs(p[0]-240)<1e-8)&&Math.abs(p[0]-Math.round(p[0]/240)*240)<1e-8&&(p[1]<1e-8||240-p[1]<1e-8)){blocked=true;end=u;break}
  contacts.push({u,p,rail:h.i?(p[1]>120?'Top':'Bottom'):(p[0]>240?'Right':'Left'),diamond:p[1-h.i]/60,angle:Math.atan2(Math.abs(h.i?dy:dx),Math.abs(h.i?dx:dy))*180/Math.PI})
  }
  if(!blocked)path.push(real(b))
@@ -50,20 +50,20 @@ const sub=(p,q)=>[p[0]-q[0],p[1]-q[1]],cross=(u,v)=>u[0]*v[1]-u[1]*v[0]
 const pockets=[[0,0],[240,0],[480,0],[0,240],[240,240],[480,240]]
 const names=['Bottom left','Bottom middle','Bottom right','Top left','Top middle','Top right']
 const nearest=p=>pockets.map((q,i)=>[Math.hypot(...sub(q,p)),i]).sort((a,b)=>a[0]-b[0])[0][1]
-names.forEach((n,i)=>$('dest').add(new Option(n,i)))
-function reference(a,b,shot,selection){
+function reference(origin,b,shot){
+ if(!shot.contacts.length||shot.blocked)return
  const options=[]
  for(let i=0;i<pockets.length;i++){
  const p=pockets[i]
- if(selection!=='auto'&&i!==Number(selection))continue
  if(p[1]===240&&b[1]>=240||p[1]===0&&b[1]<=0||p[0]===0&&b[0]<=0||p[0]===480&&b[0]>=480)continue
  if(Math.hypot(...sub(p,shot.path.at(-1)))<1e-7)continue
- const g=trace(p,b)
+ const g=trace(p,b,true)
  if(g.blocked||g.contacts.length!==shot.contacts.length)continue
- const match=g.contacts.every((c,j)=>c.rail===shot.contacts[j].rail)
- options.push({i,g,match,d:Math.hypot(...sub(a,p))})
+ if(!g.contacts.every((c,j)=>c.rail===shot.contacts[j].rail))continue
+ const opening=g.contacts.some(c=>Math.abs(c.p[0]-240)<1e-8)
+ options.push({i,g,opening,d:Math.hypot(...sub(origin,p))})
  }
- return options.sort((x,y)=>y.match-x.match||x.d-y.d)[0]
+ return options.sort((x,y)=>x.d-y.d||Number(x.opening)-Number(y.opening))[0]
 }
 function draw(){
  if(!$('object').checked)lock=-1
@@ -74,21 +74,18 @@ function draw(){
  const enabled=$('guide').checked,blue='#83dfff'
  const mode=$('dest').value,pink='#ff99cb',refs=[]
  function addGuide(point,title,color){
- const i=nearest(point),shared=refs.find(r=>r.i===i)
- if(shared){shared.title='Both balls';return}
- refs.push({i,title,color,bank:reference(a,b,shot,String(i))})
+ const bank=reference(point,b,shot)
+ if(!bank)return
+ const i=bank.i,shared=refs.find(r=>r.i===i)
+ if(shared){shared.title='Both';return}
+ refs.push({i,title,color,bank})
  }
  if(enabled&&!blocked){
- if(mode==='cue'||mode==='both')addGuide(a,'Cue',blue)
- if(mode==='object'||mode==='both'){
- if($('object').checked)addGuide(obj,'Object',pink)
- }else if(mode!=='cue'){
- const bank=reference(a,b,shot,mode)
- if(bank)refs.push({i:bank.i,title:'Bank',color:blue,bank})
+ if(mode!=='object')addGuide(a,'Cue',blue)
+ if(mode!=='cue')addGuide(path.at(-1),'Object pocket',pink)
  }
- }
- $('bankKey').hidden=!enabled||mode==='object'
- $('bankKey').textContent=mode==='both'&&refs.length===1&&$('object').checked?'◆ Both balls':mode==='cue'||mode==='both'?'◆ Cue bank':'◆ Pocket bank'
+ $('bankKey').hidden=!refs.some(r=>r.color===blue)
+ $('bankKey').textContent=mode==='both'&&refs.length===1?'◆ Both':'◆ Cue bank'
  $('objectKey').hidden=!refs.some(r=>r.color===pink)
  const accent=refs[0]?.color||blue
  // Each crossing moves into the next reflected table, indexed bottom-up.
@@ -129,20 +126,13 @@ function draw(){
  if(blocked)$('info').textContent='The yellow shot reaches an earlier pocket. Move the cue or aim point.'
  else{
  const messages=[]
- if((mode==='object'||mode==='both')&&!$('object').checked)messages.push('Turn on Object ball to see its guide.')
- if(!refs.length&&!messages.length)messages.push('No clear route. Try Auto or move the aim point.')
+ if(!refs.length)messages.push(contacts.length?'No starting pocket follows this rail sequence.':'Choose a bank shot to see a guide.')
  for(const {i,title,color,bank} of refs){
  const prefix=title+' · '+names[i]
- if(!bank){
- circle(pockets[i],17,'none',color,4)
- line([pockets[i],b],color,3,'5 8')
- messages.push(prefix+' — reference only. Try Auto for a valid bank.')
- continue
- }
- const {g,match}=bank
+ const {g,opening}=bank
  const target=nearest(g.path.at(-1)),label=Math.hypot(...sub(g.path.at(-1),pockets[target]))<1e-7?names[target].toLowerCase():'target'
  const show=$('finish').checked
- circle(g.path[0],17,'none',color,4)
+ circle(g.path[0],17,'none',color,4);circle(g.path[0],8,color)
  const first=g.path[1]
  if(g.contacts.length)line([first,b],color,4,'10 8')
  line(show?g.path:g.path.slice(0,2),color,5)
@@ -153,7 +143,7 @@ function draw(){
  const [x,y]=g.path[j-1],[u,v]=g.path[j]
  if(Math.hypot(u-x,v-y)>58)s+='<path transform="translate('+((x+u)/2)+' '+(720-(y+v)/2)+') rotate('+Math.atan2(y-v,u-x)*180/Math.PI+')" d="M-8 -8L11 0L-8 8Z" fill="'+color+'"/>'
  }
- messages.push(prefix+' → '+label+'\n'+g.contacts.map(c=>c.rail+' '+c.diamond.toFixed(2)).join(' → ')+(match?'':'\nSame target, different rail order.'))
+ messages.push(prefix+' → '+label+'\n'+g.contacts.map(c=>c.rail+' '+c.diamond.toFixed(2)).join(' → ')+(opening?'\nThrough center pocket · theoretical only':''))
  }
  $('info').textContent=messages.join('\n\n')
  }
@@ -184,9 +174,9 @@ function draw(){
  $('stats').textContent=contacts.length+' rail'+(contacts.length===1?'':'s')+' · '+(Math.hypot(end[0]-a[0],end[1]-a[1])/60).toFixed(1)+' diamonds'
  $('route').innerHTML=contacts.map((c,i)=>(i+1)+'. '+c.rail+' · '+c.diamond.toFixed(2)+' diamonds · '+c.angle.toFixed(1)+'°').join('<br>')+(blocked?'<p>Earlier pocket on this line. The ball stops there.</p>':'')
 }
-$('dest').onchange=()=>{if(['object','both'].includes($('dest').value))$('object').checked=true;draw()}
-$('demo').onclick=()=>{preset(0);$('aim').checked=$('finish').checked=true;draw()}
-function preset(i){$('full').checked=false;if(!['cue','object','both','auto'].includes($('dest').value))$('dest').value='cue';lock=-1;chosen=i;[a,b]=presets[i];buttons.forEach((e,j)=>e.classList.toggle('active',i===j));draw()}
+$('dest').onchange=draw
+$('demo').onclick=()=>{preset(0);a=[105,112];b=[240,480];$('aim').checked=$('finish').checked=true;draw()}
+function preset(i){$('full').checked=false;if(!['cue','object','both'].includes($('dest').value))$('dest').value='cue';lock=-1;chosen=i;[a,b]=presets[i];buttons.forEach((e,j)=>e.classList.toggle('active',i===j));draw()}
 buttons.forEach((e,i)=>e.onclick=()=>preset(i));$('reset').onclick=()=>{obj=[322,114];preset(chosen)}
 document.querySelectorAll('input').forEach(e=>e.onchange=draw)
 function pos(e){let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());return [p.x,720-p.y]}
