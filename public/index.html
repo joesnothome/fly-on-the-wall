@@ -14,7 +14,7 @@ h2{margin:0 0 12px}label{display:block;padding:8px 0}input{accent-color:#deff7e}
 <label>Open by default <select id="home"></select></label>
 <p>Copy this list, replace the contents of <strong>release.json</strong> on GitHub and commit to main. Cloudflare will update the shared site. Requires write access.</p>
 <textarea readonly aria-label="Public version list"></textarea>
-<button id="copy">Copy list</button> <a href="https://github.com/joesnothome/fly-on-the-wall/edit/main/site/release.json" target="_blank" rel="noopener">Edit on GitHub ↗</a>
+<button id="copy">Copy list</button> <a href="https://github.com/joesnothome/fly-on-the-wall/edit/main/public/release.json" target="_blank" rel="noopener">Edit on GitHub ↗</a>
 <p>Preview builds are accessible by link. Removing one from this menu only unlists it.</p></dialog>
 <script type="module">
 const q=s=>document.querySelector(s), params=new URLSearchParams(location.search),dev=params.has('dev'),version=q('#version'),home=q('#home')
