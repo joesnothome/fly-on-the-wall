@@ -10,7 +10,7 @@
 <small>Rail buttons keep your angle. Reset shot loads the selected example.</small>
 <label><input type="checkbox" id="full">Show full grid</label>
 <small id="count" aria-live="polite"></small>
-<div class="row"><button id="play">▶ Play shot</button><button id="reset">↺ Reset shot</button></div><hr>
+<div class="row"><button id="play">▶ Play shot</button><button id="reset">↺ Reset shot</button></div><button id="corner" style="margin-top:10px;width:100%">4 rails to top right</button><hr>
 <label><input id="object" type="checkbox" checked>Object ball</label><small>Drag the pink ball. Tap any pink copy to aim at its center. Tap elsewhere to release.</small>
 <label><input id="guide" type="checkbox" checked>Pocket bank guide</label>
 <div id="panel"><small>Guides follow the same rails in order. A bank through a pocket opening is theoretical.</small>
@@ -200,6 +200,7 @@ function draw(){
 }
 $('dest').onchange=draw
 $('demo').onclick=()=>{preset(0);a=[105,112];b=[240,480];$('aim').checked=$('finish').checked=true;draw()}
+$('corner').onclick=()=>{preset(3);a=[322,25];b=[1440,720];$('aim').checked=true;draw()}
 let savedAim=null
 function preset(i){savedAim=null;$('full').checked=false;if(!['cue','object','both'].includes($('dest').value))$('dest').value='cue';lock=-1;chosen=i;[a,b]=presets[i];buttons.forEach((e,j)=>e.classList.toggle('active',i===j));draw()}
 function changeRails(i){
