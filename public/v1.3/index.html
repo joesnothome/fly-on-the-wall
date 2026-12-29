@@ -41,6 +41,8 @@ dialog::backdrop{background:#050a09b8}dialog form{float:right}h2{margin:4px 0 18
 <label><input type="checkbox" id="finish" checked>Show bank rebounds</label></div>
 <hr>
 <label><input type="checkbox" id="aim" checked>Show straight aim line</label>
+<label><input type="checkbox" id="ghost" checked>Ghost balls at rails</label>
+<label><input type="checkbox" id="inset">Dashed ball-center line</label>
 <label><input type="checkbox" id="numbers" checked>Number rail contacts</label>
 <label><input type="checkbox" id="diamonds" checked>Show diamonds</label>
 <label><input type="checkbox" id="full">Show full grid</label>
@@ -51,11 +53,13 @@ dialog::backdrop{background:#050a09b8}dialog form{float:right}h2{margin:4px 0 18
 <p>Choose 1–4 rails to extend the same angle. Reset loads an example for that rail count. Use the lock to hold your target while moving the cue ball.</p>
 <p style="color:#deff7e">Solid green · Ball path</p><p style="color:#ffb467">Dashed orange · Drag the ring to a mirrored pocket.</p><span id="bankKey" style="color:#83dfff"></span> <span id="objectKey" style="color:#ff99cb">◆ Object pocket</span>
 <p>Bank guides follow the same rails. A guide through a pocket opening is theoretical. Tap the angle for measurements.</p>
-<hr><small>Pink balls are target markers only. Ideal 2:1 tables. Equal angles at each cushion, with point pockets and no spin, friction or ball radius. Angles are measured from the cushion. Diamond counts start at the left or bottom.</small></dialog>
+<hr><small>Pink balls are target markers only. 9-foot model · 100 × 50 inches. Ghost circles show a 2¼-inch ball. Mirrored grids meet at the ball-center line, 1⅛ inches inside each cushion. Pocket targets and diamond readings use the ideal center grid. Equal angles, no spin or friction. Angles are measured from the cushion. Diamond counts start at the left or bottom.</small></dialog>
 <script>
 const $=id=>document.getElementById(id),board=$('board'), buttons=[...document.querySelectorAll('nav button')]
 const presets=[[[73,162],[480,480]],[[190,60],[960,480]],[[190,60],[720,720]],[[255,85],[960,960]]]
 let shownTiles,dragId=0,a,b,chosen=2,drag,frame,shot
+// Unfold in center coordinates. Convert to uniform physical units for display.
+const R=480*1.125/97.75, Y=2*47.75/97.75
 const fold=(x,w)=>w-Math.abs(Math.abs(x)%(2*w)-w),real=([x,y])=>[fold(x,480),fold(y,240)]
 // Crossings of the unfolded ray, including leftward and downward shots.
 function crossings(a,b){
@@ -87,12 +91,12 @@ function trace(a,b,guide=false){
  let u=[a[0]+dx*h.t,a[1]+dy*h.t];u[h.i]=h.k;if(h.other)u[h.other.i]=h.other.k
  let p=real(u);path.push(p)
  if(!(guide&&Math.abs(p[0]-240)<1e-8)&&Math.abs(p[0]-Math.round(p[0]/240)*240)<1e-8&&(p[1]<1e-8||240-p[1]<1e-8)){blocked=true;end=u;break}
- contacts.push({u,p,rail:h.i?(p[1]>120?'Top':'Bottom'):(p[0]>240?'Right':'Left'),diamond:p[1-h.i]/60,angle:Math.atan2(Math.abs(h.i?dy:dx),Math.abs(h.i?dx:dy))*180/Math.PI})
+ contacts.push({u,p,rail:h.i?(p[1]>120?'Top':'Bottom'):(p[0]>240?'Right':'Left'),diamond:p[1-h.i]/60,angle:Math.atan2(Math.abs(h.i?dy*Y:dx),Math.abs(h.i?dx:dy*Y))*180/Math.PI})
  }
  if(!blocked)path.push(real(b))
  return {path,contacts,blocked,end}
 }
-const pt=([x,y])=>[x,960-y],lime='#deff7e',orange='#ffb467'
+const pt=([x,y])=>[x,960-y*Y],lime='#deff7e',orange='#ffb467'
 let obj=[322,114],lock=-1
 const grid=[[0,0]]
 for(let x=-5;x<=5;x++)for(let y=-5;y<=5;y++)if(x||y)grid.push([x,y])
@@ -205,17 +209,21 @@ function draw(){
  board.setAttribute('aria-label',summary)
  // Keep pointer coordinates stable until the drag ends.
  if(!board.hasPointerCapture?.(dragId)){
- board.setAttribute('viewBox',[left-38,960-high-38,right-left+76,high-low+76].join(' '))
+ board.setAttribute('viewBox',[left-38,960-high*Y-38,right-left+76,(high-low)*Y+76].join(' '))
  }
- let s='<rect x="'+(left-38)+'" y="'+(960-high-38)+'" width="'+(right-left+76)+'" height="'+(high-low+76)+'" rx="24" fill="#101616"/>'
- const circle=(p,r,c,stroke='none',w=3)=>s+='<circle cx="'+p[0]+'" cy="'+(960-p[1])+'" r="'+r+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+w+'"/>'
+ let s='<rect x="'+(left-38)+'" y="'+(960-high*Y-38)+'" width="'+(right-left+76)+'" height="'+((high-low)*Y+76)+'" rx="24" fill="#101616"/>'
+ const circle=(p,r,c,stroke='none',w=3)=>s+='<circle cx="'+p[0]+'" cy="'+(960-p[1]*Y)+'" r="'+r+'" fill="'+c+'" stroke="'+stroke+'" stroke-width="'+w+'"/>'
  const line=(ps,c,w,d='')=>s+='<polyline points="'+ps.map(pt).join(' ')+'" fill="none" stroke="'+c+'" stroke-linejoin="round" stroke-width="'+w+'" stroke-dasharray="'+(d||'none')+'"/>'
  for(const [x,y] of cells){
  let live=!x&&!y
- s+='<rect x="'+480*x+'" y="'+240*(3-y)+'" width="480" height="240" fill="'+(live?'#096752':(x+y)%2?'#1b302c':'#182b28')+'" stroke="#708e83" stroke-width="3"/>'
+ s+='<rect x="'+480*x+'" y="'+(960-240*(y+1)*Y)+'" width="480" height="'+240*Y+'" fill="'+(live?'#096752':(x+y)%2?'#1b302c':'#182b28')+'" stroke="#708e83" stroke-width="3"/>'
  }
+ // Cover the grid seams on the active table.
+ const frameRect=(r,style)=>s+='<rect x="'+(-r)+'" y="'+(960-240*Y-r)+'" width="'+(480+2*r)+'" height="'+(240*Y+2*r)+'" '+style+'/>'
+ frameRect(R,'fill="#096752" stroke="#9dbbae" stroke-width="1.5"')
+ if($('inset').checked)frameRect(0,'fill="none" stroke="#dcfff5" stroke-opacity=".68" stroke-width="1.2" stroke-dasharray="6 5"')
  const visible=([x,y])=>cells.some(([u,v])=>Math.abs(x-480*u-240)<=240&&Math.abs(y-240*v-120)<=120)
- if($('diamonds').checked)for(let x=left;x<=right;x+=60)for(let y=low;y<=high;y+=60)if(visible([x,y])&&(!(x%480)||!(y%240)))circle([x,y],3,'#9bb7ad')
+ if($('diamonds').checked)for(let x=left;x<=right;x+=60)for(let y=low;y<=high;y+=60)if(visible([x,y])&&(!(x%480)||!(y%240)))circle([x===0&&y>=0&&y<=240?-R:x===480&&y>=0&&y<=240?480+R:x,y===0&&x>=0&&x<=480?-R/Y:y===240&&x>=0&&x<=480?240+R/Y:y],2.3,'#bad1c9')
  for(let x=left;x<=right;x+=240)for(let y=low;y<=high;y+=240)if(visible([x,y]))circle([x,y],11,'#091211','#78948a',2)
  $('panel').hidden=!enabled
  let finishPoint=null
@@ -238,7 +246,7 @@ function draw(){
  line([[x-8,y],[x,y+8],[x+8,y],[x,y-8],[x-8,y]],color,4)
  for(let j=1;j<(show?g.path.length:2);j++){
  const [x,y]=g.path[j-1],[u,v]=g.path[j]
- if(Math.hypot(u-x,v-y)>58)s+='<path transform="translate('+((x+u)/2)+' '+(960-(y+v)/2)+') rotate('+Math.atan2(y-v,u-x)*180/Math.PI+')" d="M-8 -8L11 0L-8 8Z" fill="'+color+'"/>'
+ if(Math.hypot(u-x,v-y)>58)s+='<path transform="translate('+((x+u)/2)+' '+(960-Y*(y+v)/2)+') rotate('+Math.atan2((y-v)*Y,u-x)*180/Math.PI+')" d="M-8 -8L11 0L-8 8Z" fill="'+color+'"/>'
  }
  messages.push(prefix+' → '+label+'\n'+g.contacts.map(c=>c.rail+' '+c.diamond.toFixed(2)).join(' → ')+(opening?'\nThrough center pocket · theoretical only':''))
  }
@@ -246,16 +254,25 @@ function draw(){
  }
  }
  const marker=preview?.best?.target||preview?.point||b
- if($('aim').checked||preview)line([a,marker],orange,5,'14 10')
- line(path,lime,6)
+ if($('aim').checked||preview)line([a,marker],orange,2.5,'14 10')
+ line(path,lime,2.6)
  for(let i=1;i<path.length;i++){
  let [x,y]=path[i-1],[u,v]=path[i],l=Math.hypot(u-x,v-y)
- if(l>58)s+='<path transform="translate('+((x+u)/2)+' '+(960-(y+v)/2)+') rotate('+Math.atan2(y-v,u-x)*180/Math.PI+')" d="M-9 -9L12 0L-9 9Z" fill="'+lime+'"/>'
+ if(l>58)s+='<path transform="translate('+((x+u)/2)+' '+(960-Y*(y+v)/2)+') rotate('+Math.atan2((y-v)*Y,u-x)*180/Math.PI+')" d="M-9 -9L12 0L-9 9Z" fill="'+lime+'"/>'
  }
  contacts.forEach(({p,u},i)=>{
  for(let q of [p,...(i&&$('aim').checked?[u]:[])]){
+ if(q===p&&$('ghost').checked){
+ circle(p,R,'#ffffff21','#ffffffbf',1.35)
+ circle(p,1.9,'#fff','#10352d',.7)
+ if($('numbers').checked){
+ const tx=p[0]<12?16:p[0]>468?-16:0,ty=p[1]<12?-18:p[1]>228?18:0
+ s+='<text x="'+(p[0]+tx)+'" y="'+(965-p[1]*Y+ty)+'" text-anchor="middle" font-size="14" font-weight="bold" fill="#fff" stroke="#104336" stroke-width="3" paint-order="stroke">'+(i+1)+'</text>'
+ }
+ continue
+ }
  circle(q,$('numbers').checked?12:5,q===p?lime:orange)
- if($('numbers').checked)s+='<text x="'+q[0]+'" y="'+(965-q[1])+'" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#142623">'+(i+1)+'</text>'
+ if($('numbers').checked)s+='<text x="'+q[0]+'" y="'+(965-q[1]*Y)+'" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" fill="#142623">'+(i+1)+'</text>'
  }})
  if(contacts.length&&!$('pin').checked&&(moveMode==='rail'||moveMode==='free'||drag==='rail')){
  circle(contacts[0].p,moveMode==='rail'?23:19,'none',lime,2)
@@ -270,7 +287,7 @@ function draw(){
  if(preview?.best)circle(marker,26,'none','#fff',2)
  if(finishPoint){circle(finishPoint,19,'none',accent,4);circle(finishPoint,6,accent)}
  if(!preview&&refs.length)circle(b,27,'none',accent,3)
- s+='<g id="cue">';circle(a,16,'#fffdf4','#112a23',3);circle([a[0]-4,a[1]+5],4,'white');s+='</g>'
+ s+='<g id="cue">';circle(a,R,'#fffdf4','#112a23',1);circle([a[0]-1.5,a[1]+1.5],1,'white');s+='</g>'
  if(moveMode==='cue')circle(a,22,'none',lime,2)
  if(moveMode==='object')circle(obj,22,'none','#ff9cad',2)
  if(moveMode==='aim')circle(marker,31,'none',orange,2)
@@ -342,7 +359,7 @@ $('pin').onchange=()=>{
  draw()
 }
 setMode('free')
-function pos(e){let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());return [p.x,960-p.y]}
+function pos(e){let p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());return [p.x,(960-p.y)/Y]}
 let preview=null
 function aimAt(e){
  if($('pin').checked)return
@@ -436,7 +453,7 @@ $('play').onclick=()=>{
  draw();let ps=shot.path,start=performance.now()
  function tick(t){let d=(t-start)*.32
  for(let i=1;i<ps.length;i++){let [x,y]=ps[i-1],[u,v]=ps[i],l=Math.hypot(u-x,v-y)
- if(d<l){$('cue').setAttribute('transform','translate('+(x+(u-x)*d/l-a[0])+' '+(a[1]-y-(v-y)*d/l)+')');frame=requestAnimationFrame(tick);return}d-=l}draw()}
+ if(d<l){$('cue').setAttribute('transform','translate('+(x+(u-x)*d/l-a[0])+' '+((a[1]-y-(v-y)*d/l)*Y)+')');frame=requestAnimationFrame(tick);return}d-=l}draw()}
  frame=requestAnimationFrame(tick)
 }
 $('save').onclick=()=>{draw();let link=document.createElement('a');let out=board.cloneNode(true)
