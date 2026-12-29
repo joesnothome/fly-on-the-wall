@@ -34,7 +34,7 @@ try{live=[...new Set((await read('release')).filter(id=>ids.includes(id)))]}catc
 if(!live?.length){live=['v1.3'];q('#label').textContent='Fallback'}
 const options=dev?ids:live
 for(const id of options)version.add(new Option(title(id),id))
-q('header').hidden=!dev&&options.length===1
+q('header').hidden=!dev&&options.length===1&&!title(options[0]).includes('(Experimental)')
 if(dev){
  q('#label').textContent='DEV'
  q('#manage').hidden=q('#exit').hidden=false
