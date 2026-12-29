@@ -32,9 +32,11 @@ dialog::backdrop{background:#050a09b8}dialog form{float:right}h2{margin:4px 0 18
 <main><header><strong><i>↗</i> Pocket Science</strong><button data-open="help" aria-label="Help">?</button><button data-open="settings">⚙ Settings</button><button id="expand" aria-label="Fullscreen">⛶</button></header>
 <section><svg id="board" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg><button id="exitFull">Exit fullscreen</button></section>
 <article>
-<div style="display:flex;align-items:center;gap:12px;font-size:13px;min-height:32px" role="group" aria-label="Aiming systems">
+<div style="display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;font-size:12px;min-height:32px" role="group" aria-label="Aiming systems">
 <b>Aiming</b><label style="color:#ffb467"><input id="mirrors" type="checkbox" checked>Mirror</label>
-<label style="color:#efc4ff"><input id="midpoint" type="checkbox">Midpoint</label></div>
+<label style="color:#efc4ff"><input id="midpoint" type="checkbox">Midpoint</label>
+<label style="color:#ffdc65"><input id="xGuide" type="checkbox">Crossing Lines</label></div>
+<div id="xNote" hidden style="color:#ffdc65;font-size:12px"></div>
 <div id="midNote" style="color:#efc4ff;font-size:12px" hidden></div>
 <footer><button id="details" data-open="measure"></button><span id="targetName" aria-live="polite"></span></footer>
 <div class="row"><nav aria-label="Rails"><button aria-label="1 rail">1</button><button aria-label="2 rails">2</button><button aria-label="3 rails">3</button><button aria-label="4 rails">4</button></nav>
@@ -65,7 +67,7 @@ dialog::backdrop{background:#050a09b8}dialog form{float:right}h2{margin:4px 0 18
 <dialog id="help"><h2>How to aim</h2><small id="moveHint"></small>
 <p>Choose 1–4 rails to extend the same angle. Reset loads an example for that rail count. Use the lock to hold your target while moving the cue ball.</p>
 <p style="color:#deff7e">Solid green · Ball path</p><p style="color:#ffb467">Dashed orange · Drag the ring to a mirrored pocket.</p><span id="bankKey" style="color:#83dfff"></span> <span id="objectKey" style="color:#ff99cb">◆ Object pocket</span>
-<p>Midpoint · Find M halfway to the target. For one rail, connect M to the target’s perpendicular projection on the rebound line. For two adjacent rails, connect M to their shared corner. Slide that violet line parallel through the cue ball. Compare with the orange mirror line before adding English.</p><p>Bank guides follow the same rails. A guide through a pocket opening is theoretical. Tap the angle for measurements.</p>
+<p>Crossing Lines · For a one-rail shot, project the start and target straight onto the rebound line. Connect each to the opposite projection. Follow the dashed gold line from the intersection to the no-spin bank point.</p><p>Midpoint · Find M halfway to the target. For one rail, connect M to the target’s perpendicular projection on the rebound line. For two adjacent rails, connect M to their shared corner. Slide that violet line parallel through the cue ball. Compare with the orange mirror line before adding English.</p><p>Bank guides follow the same rails. A guide through a pocket opening is theoretical. Tap the angle for measurements.</p>
 <hr><small>Pink balls are target markers only. Show effect keeps your aim. Compensate estimates a new first contact for the same rail order and target. Diamonds count from left or bottom. Both estimate cue-ball rail effects only. Spin fades with travel. Speed, cloth, squirt, swerve and ball collisions are not simulated. Measurements use the original path. 9-foot model · 100 × 50 inches. Ghost circles show a 2¼-inch ball. Mirrored grids meet at the ball-center line, 1⅛ inches inside each cushion. Pocket targets and diamond readings use the ideal center grid. Equal angles, no spin or friction. Angles are measured from the cushion. Diamond counts start at the left or bottom.</small></dialog>
 <script>
 const $=id=>document.getElementById(id),board=$('board'), buttons=[...document.querySelectorAll('nav button')]
@@ -249,6 +251,16 @@ function compensate(base,tip){
  return best.pts
 }
 $('spinMode').onchange=draw
+function crossingGuide(start,goal,hit){
+ const k=/Left|Right/.test(hit.rail)?0:1
+ const u=start.slice(),v=goal.slice()
+ u[k]=v[k]=hit.p[k]
+ const ds=Math.abs(start[k]-u[k]),dt=Math.abs(goal[k]-v[k])
+ if(ds+dt<1e-8)return null
+ const meet=start.map((x,i)=>x+(v[i]-x)*ds/(ds+dt))
+ const foot=meet.slice();foot[k]=u[k]
+ return {u,v,meet,foot,straight:Math.abs(u[1-k]-v[1-k])<1e-6}
+}
 function draw(){
  const [sx,sy]=spin
  $('tip').style.left=(50+25*sx)+'%'
@@ -349,6 +361,21 @@ function draw(){
  }
  const marker=preview?.best?.target||preview?.point||b
  if(mirrors&&($('aim').checked||preview))line([a,marker],orange,2.5,'14 10')
+ const xn=$('xNote')
+ xn.hidden=!$('xGuide').checked
+ if(!xn.hidden){
+ const goal=path.at(-1),g=!blocked&&contacts.length===1&&crossingGuide(a,goal,contacts[0])
+ if(!g)xn.textContent='Crossing Lines needs a clear one-rail shot.'
+ else{
+ const {u,v,meet,foot,straight}=g,gold='#ffdc65'
+ xn.textContent=straight?'Straight rebound · the guides overlap.':'Follow the gold intersection straight to the rail for the no-spin aim point.'
+ line([a,u],gold,1.6,'3 5');line([goal,v],gold,1.6,'3 5')
+ line([u,goal],gold,2);line([a,v],gold,2)
+ line([meet,foot],gold,3,'6 3')
+ circle(meet,4,gold,'#263325',1)
+ circle(foot,9,'none',gold,2)
+ }
+ }
  const note=$('midNote')
  note.hidden=!mid
  let shifted=null
