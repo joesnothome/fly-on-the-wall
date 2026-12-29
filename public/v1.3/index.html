@@ -23,6 +23,11 @@ dialog{width:min(420px,94vw);border:1px solid #405650;background:#15221f;color:i
 dialog::backdrop{background:#050a09b8}dialog form{float:right}h2{margin:4px 0 18px;font-size:21px}dialog label{min-height:44px;cursor:pointer}input{accent-color:#deff7e;width:18px;height:18px}dialog button,.link{margin:4px 0}hr{border:0;border-top:1px solid #364943}a{color:#deff7e}#panel{padding-left:8px}#moveHint{margin-bottom:12px}
 @media(max-width:460px){button,select,#targetName{font-size:12px}header button,footer button{padding:0 5px}#moves{gap:4px}main{padding-inline:8px}nav{flex:1.6!important}}
 @media(orientation:landscape) and (max-height:550px){main{display:grid;grid-template-columns:1fr 310px;grid-template-rows:auto 1fr;min-height:300px}section{grid-column:1;grid-row:1/3}button{font-size:12px}header button{padding:0 4px}.focus main{display:flex}}
+#spinPad{width:104px;height:104px;flex:none;touch-action:none;cursor:crosshair;border-radius:50%;background:radial-gradient(circle at 32% 26%,white 6%,#edece4 46%,#a5b2b4 80%,#596765);position:relative}
+#spinPad:before{content:"";position:absolute;inset:25%;border:1px dashed #788687;border-radius:50%;background:linear-gradient(#829091,#829091) center/1px 100% no-repeat,linear-gradient(#829091,#829091) center/100% 1px no-repeat}
+#tip{position:absolute;width:14px;height:14px;border-radius:50%;background:#ec394c;border:2px solid white;box-shadow:0 1px 4px #101616aa;transform:translate(-50%,-50%)}
+#spinBox{display:flex;align-items:center;gap:14px;font:12px/1.35 system-ui;color:#c6d8d3;padding:4px}
+#spinBox button{height:32px;margin-top:4px}
 </style>
 <main><header><strong><i>↗</i> Pocket Science</strong><button data-open="help" aria-label="Help">?</button><button data-open="settings">⚙ Settings</button><button id="expand" aria-label="Fullscreen">⛶</button></header>
 <section><svg id="board" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg><button id="exitFull">Exit fullscreen</button></section>
@@ -31,6 +36,9 @@ dialog::backdrop{background:#050a09b8}dialog form{float:right}h2{margin:4px 0 18
 <div class="row"><nav aria-label="Rails"><button aria-label="1 rail">1</button><button aria-label="2 rails">2</button><button aria-label="3 rails">3</button><button aria-label="4 rails">4</button></nav>
 <button id="nextPocket">Next pocket</button><label id="pinLabel" title="Lock target pocket"><input id="pin" type="checkbox" aria-label="Lock target pocket"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0"/></svg></label></div>
 <div class="row" id="moves"><button data-mode="free">Free</button><button data-mode="cue">Cue ball</button><button data-mode="object" hidden>Object</button><button id="firstRail" data-mode="rail">First rail</button><button id="dragAim" data-mode="aim">Aim</button></div>
+<details><summary id="spinLabel" style="cursor:pointer;color:#69eadf;padding:6px;font-size:14px">English</summary>
+<div id="spinBox"><div id="spinPad" tabindex="0" role="group" aria-label="Cue tip. Drag or use arrows. Home centers."><span id="tip"></span></div>
+<div>Drag up for follow, down for draw, sideways for English. Combine them diagonally.<br><b style="color:#69eadf">Dashed teal · estimated cue path</b><br>Green · original aim and rebounds<br><button id="centerTip">Center</button></div></div></details>
 <footer><button id="undo" disabled>↶ Undo</button><button id="reset">Reset</button><button id="play">▶ Play shot</button></footer>
 </article></main>
 <dialog id="settings"><h2>Settings</h2>
@@ -53,7 +61,7 @@ dialog::backdrop{background:#050a09b8}dialog form{float:right}h2{margin:4px 0 18
 <p>Choose 1–4 rails to extend the same angle. Reset loads an example for that rail count. Use the lock to hold your target while moving the cue ball.</p>
 <p style="color:#deff7e">Solid green · Ball path</p><p style="color:#ffb467">Dashed orange · Drag the ring to a mirrored pocket.</p><span id="bankKey" style="color:#83dfff"></span> <span id="objectKey" style="color:#ff99cb">◆ Object pocket</span>
 <p>Bank guides follow the same rails. A guide through a pocket opening is theoretical. Tap the angle for measurements.</p>
-<hr><small>Pink balls are target markers only. 9-foot model · 100 × 50 inches. Ghost circles show a 2¼-inch ball. Mirrored grids meet at the ball-center line, 1⅛ inches inside each cushion. Pocket targets and diamond readings use the ideal center grid. Equal angles, no spin or friction. Angles are measured from the cushion. Diamond counts start at the left or bottom.</small></dialog>
+<hr><small>Pink balls are target markers only. English estimates only cue-ball rail effects at the same aim. Spin fades with travel. Speed, cloth, squirt, swerve and ball collisions are not simulated. Measurements use the original path. 9-foot model · 100 × 50 inches. Ghost circles show a 2¼-inch ball. Mirrored grids meet at the ball-center line, 1⅛ inches inside each cushion. Pocket targets and diamond readings use the ideal center grid. Equal angles, no spin or friction. Angles are measured from the cushion. Diamond counts start at the left or bottom.</small></dialog>
 <script>
 const $=id=>document.getElementById(id),board=$('board'), buttons=[...document.querySelectorAll('nav button')]
 const presets=[[[73,162],[480,480]],[[190,60],[960,480]],[[190,60],[720,720]],[[255,85],[960,960]]]
@@ -163,7 +171,44 @@ function nextPocket(){
  $('targetName').textContent='No clear bank. Move the cue ball slightly.'
 }
 $('nextPocket').onclick=nextPocket
+let spin=[0,0],spinPath=null
+// Illustrative tangent impulse, attenuated with distance and each cushion.
+function englishPath(base,[side,follow]){
+ if(!base.contacts.length||(!side&&!follow))return null
+ const H=240*Y, pts=[base.path[0],base.contacts[0].p]
+ let [x,y]=pts[1];y*=Y
+ let vx=x-pts[0][0],vy=y-pts[0][1]*Y,d=Math.hypot(vx,vy)
+ if(!d)return null
+ vx/=d;vy/=d
+ let vertical=base.contacts[0].rail.match(/Left|Right/)
+ for(let j=0;j<base.contacts.length;j++){
+ side*=Math.exp(-d/1000);follow*=Math.exp(-d/260)
+ const nx=vertical?Math.sign(vx):0,ny=vertical?0:Math.sign(vy)
+ const n=vx*nx+vy*ny,t=vx*ny-vy*nx
+ const tangent=t+n*(.26*side+.32*follow*t)
+ const len=Math.hypot(n,tangent)
+ vx=(-n*nx+tangent*ny)/len;vy=(-n*ny-tangent*nx)/len
+ side*=.63;follow*=.28
+ const tx=Math.abs(vx)<1e-10?Infinity:((vx>0?480:0)-x)/vx
+ const ty=Math.abs(vy)<1e-10?Infinity:((vy>0?H:0)-y)/vy
+ vertical=tx<ty;d=Math.min(tx,ty)
+ if(j===base.contacts.length-1){
+ const end=base.path.at(-1)
+ if(end[0]>0&&end[0]<480&&end[1]>0&&end[1]<240){
+ const prev=base.path.at(-2)
+ d=Math.min(d,Math.hypot(end[0]-prev[0],Y*(end[1]-prev[1])))
+ }}
+ x+=vx*d;y+=vy*d;pts.push([x,y/Y])
+ if(pockets.some(([u,v])=>Math.hypot(x-u,y-v*Y)<8))break
+ }
+ return pts
+}
 function draw(){
+ const [sx,sy]=spin
+ $('tip').style.left=(50+25*sx)+'%'
+ $('tip').style.top=(50-25*sy)+'%'
+ const label=[sy>0?'Follow':sy<0?'Draw':'',sx>0?'Right':sx<0?'Left':''].filter(Boolean).join(' + ')
+ $('spinLabel').textContent='English · '+(label||'Center')+(label?' · teal estimate':'')
  if(!$('object').checked)lock=-1
  if(lock>=0)b=copies()[lock]
  cancelAnimationFrame(frame)
@@ -260,6 +305,11 @@ function draw(){
  let [x,y]=path[i-1],[u,v]=path[i],l=Math.hypot(u-x,v-y)
  if(l>58)s+='<path transform="translate('+((x+u)/2)+' '+(960-Y*(y+v)/2)+') rotate('+Math.atan2((y-v)*Y,u-x)*180/Math.PI+')" d="M-9 -9L12 0L-9 9Z" fill="'+lime+'"/>'
  }
+ spinPath=englishPath(shot,spin)
+ if(spinPath){
+ line(spinPath.slice(1),'#69eadf',3.2,'7 4')
+ for(const p of spinPath.slice(2))circle(p,R,'none','#69eadf',1.7)
+ }
  contacts.forEach(({p,u},i)=>{
  for(let q of [p,...(i&&$('aim').checked?[u]:[])]){
  if(q===p&&$('ghost').checked){
@@ -326,7 +376,7 @@ function changeRails(i){
  buttons.forEach((e,j)=>e.classList.toggle('active',j===i))
  draw()
 }
-buttons.forEach((e,i)=>e.onclick=()=>changeRails(i));$('reset').onclick=()=>{obj=[322,114];preset(chosen)}
+buttons.forEach((e,i)=>e.onclick=()=>changeRails(i));$('reset').onclick=()=>{spin=[0,0];obj=[322,114];preset(chosen)}
 document.querySelectorAll('input').forEach(e=>e.onchange=draw)
 let moveMode='free'
 const modeButtons=[...document.querySelectorAll('#moves button[data-mode]')]
@@ -450,7 +500,7 @@ board.onpointerup=e=>{
 board.onlostpointercapture=()=>{railDrag=null;preview=null;drag=null;draw()}
 board.onpointermove=e=>{if(drag&&dragId===e.pointerId&&board.hasPointerCapture(e.pointerId))move(e)}
 $('play').onclick=()=>{
- draw();let ps=shot.path,start=performance.now()
+ draw();let ps=spinPath||shot.path,start=performance.now()
  function tick(t){let d=(t-start)*.32
  for(let i=1;i<ps.length;i++){let [x,y]=ps[i-1],[u,v]=ps[i],l=Math.hypot(u-x,v-y)
  if(d<l){$('cue').setAttribute('transform','translate('+(x+(u-x)*d/l-a[0])+' '+((a[1]-y-(v-y)*d/l)*Y)+')');frame=requestAnimationFrame(tick);return}d-=l}draw()}
@@ -461,7 +511,7 @@ $('save').onclick=()=>{draw();let link=document.createElement('a');let out=board
  out.setAttribute('style','background:#101616')
  link.href=URL.createObjectURL(new Blob([out.outerHTML],{type:'image/svg+xml'}));link.download='PocketScience.svg';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)}
 const stack=[], fields=[...document.querySelectorAll('input')]
-function state(){return JSON.stringify({a,b,obj,lock,chosen,savedAim,moveMode,checks:fields.map(e=>e.checked),dest:$('dest').value})}
+function state(){return JSON.stringify({spin,a,b,obj,lock,chosen,savedAim,moveMode,checks:fields.map(e=>e.checked),dest:$('dest').value})}
 function remember(before){
  if(before&&before!==state()){stack.push(before);if(stack.length>80)stack.shift();$('undo').disabled=false}
 }
@@ -475,7 +525,7 @@ for(const btn of [...buttons,...['nextPocket','reset','demo','corner'].map($)]){
 $('undo').onclick=()=>{
  if(!stack.length||drag)return
  const prev=JSON.parse(stack.pop())
- ;({a,b,obj,lock,chosen,savedAim}=prev)
+ ;({spin,a,b,obj,lock,chosen,savedAim}=prev)
  fields.forEach((e,i)=>e.checked=prev.checks[i])
  $('dest').value=prev.dest
  setMode(prev.moveMode)
@@ -495,5 +545,28 @@ $('expand').onclick=()=>{focusTable(true);document.documentElement.requestFullsc
 $('exitFull').onclick=()=>{focusTable(false);if(document.fullscreenElement)document.exitFullscreen()}
 document.onfullscreenchange=()=>focusTable(!!document.fullscreenElement)
 document.onkeydown=e=>{if(e.key==='Escape')focusTable(false)}
+const pad=$('spinPad')
+let tipBefore=null
+function placeTip(x,y){
+ const k=Math.max(1,Math.hypot(x,y))
+ spin=[x,y].map(v=>Math.abs(v/k)<.055?0:v/k)
+ draw()
+}
+pad.onpointerdown=e=>{
+ if(!e.isPrimary)return
+ tipBefore=state();pad.setPointerCapture(e.pointerId);pad.onpointermove(e)
+}
+pad.onpointermove=e=>{
+ if(!pad.hasPointerCapture(e.pointerId))return
+ const r=pad.getBoundingClientRect()
+ placeTip(4*((e.clientX-r.left)/r.width-.5),4*(.5-(e.clientY-r.top)/r.height))
+}
+pad.onlostpointercapture=()=>{if(tipBefore)remember(tipBefore);tipBefore=null}
+$('centerTip').onclick=()=>{const before=state();placeTip(0,0);remember(before)}
+pad.onkeydown=e=>{
+ if(e.key==='Home')return $('centerTip').onclick()
+ const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key]
+ if(v){e.preventDefault();const before=state();placeTip(spin[0]+v[0]/10,spin[1]+v[1]/10);remember(before)}
+}
 preset(2)
 </script></html>
