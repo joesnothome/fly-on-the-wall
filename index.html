@@ -28,7 +28,7 @@ if('serviceWorker' in navigator){
 const q=s=>document.querySelector(s), params=new URLSearchParams(location.search),dev=params.has('dev'),version=q('#version'),home=q('#home')
 const read=async name=>(await fetch('/'+name+'.json',{cache:'no-store'})).json()
 try{
-const builds=await read('builds'),ids=Object.keys(builds),title=id=>id+' · '+builds[id]
+const builds=await read('builds'),ids=Object.keys(builds),title=id=>id+(builds[id].startsWith('(')?' ':' · ')+builds[id]
 let live
 try{live=[...new Set((await read('release')).filter(id=>ids.includes(id)))]}catch{}
 if(!live?.length){live=['v1.3'];q('#label').textContent='Fallback'}
